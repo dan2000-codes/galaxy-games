@@ -1,0 +1,221 @@
+/* Galaxy Games shell. Variables are prefixed --gg- so they never clash with a game's own styles. */
+:root {
+  --gg-bg-1: #02030a;
+  --gg-bg-2: #0d1236;
+  --gg-text: #eaf2ff;
+  --gg-muted: #8fa3c8;
+  --gg-line: rgba(120, 160, 255, 0.22);
+  --gg-glass: rgba(10, 16, 42, 0.62);
+  --gg-cyan: #5ff3f0;
+  --gg-pink: #ff4fd8;
+  --gg-screen-ar: 1.6; /* updated from the window size in App.tsx */
+  color-scheme: dark;
+}
+
+html, body {
+  margin: 0;
+  min-height: 100%;
+  background: radial-gradient(ellipse at 50% 0%, var(--gg-bg-2), var(--gg-bg-1) 70%) fixed;
+  background-color: var(--gg-bg-1);
+  color: var(--gg-text);
+  font-family: 'Exo 2', system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+/* A game fills the screen: no page scrolling behind it. */
+html.gg-playing, html.gg-playing body { overflow: hidden; }
+
+/* Stacking (all on <body>): stars 0 · closed game previews 1 · library 2 · open game 10. */
+.gg-stars { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+
+.gg-window {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  overflow: hidden;
+  transform-origin: 0 0;
+  background: var(--gg-bg-1);
+  will-change: transform;
+}
+.gg-window.raised { z-index: 10; }
+.gg-window-loading {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  font: 700 28px 'Orbitron', sans-serif;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--gg-cyan);
+}
+
+.gg-library {
+  position: relative;
+  z-index: 2;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 40px 24px 64px;
+}
+
+/* ---------------------------------------------------------------- header */
+
+.gg-header { display: flex; align-items: center; gap: 18px; margin-bottom: 40px; }
+.gg-header h1 {
+  margin: 0;
+  font: 900 clamp(28px, 5vw, 44px) 'Orbitron', sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  background: linear-gradient(90deg, var(--gg-cyan), #9d8cff 50%, var(--gg-pink));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 18px rgba(95, 243, 240, 0.25));
+}
+.gg-subtitle { margin: 4px 0 0; color: var(--gg-muted); letter-spacing: 0.06em; }
+
+.gg-logo { position: relative; width: 56px; height: 56px; flex: none; }
+.gg-logo-planet {
+  position: absolute;
+  inset: 10px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffd2f4, var(--gg-pink) 45%, #4a1a7a 100%);
+  box-shadow: 0 0 22px rgba(255, 79, 216, 0.5);
+}
+.gg-logo::after {
+  content: '';
+  position: absolute;
+  inset: 20px -2px;
+  border: 2px solid var(--gg-cyan);
+  border-radius: 50%;
+  transform: rotate(-18deg);
+  box-shadow: 0 0 10px rgba(95, 243, 240, 0.6);
+}
+
+/* ---------------------------------------------------------------- library grid */
+
+.gg-section-title {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 0 0 18px;
+  font: 700 14px 'Orbitron', sans-serif;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--gg-cyan);
+}
+.gg-section-title span { font: 400 13px 'Exo 2', sans-serif; letter-spacing: 0.05em; color: var(--gg-muted); text-transform: none; }
+
+.gg-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 28px;
+}
+
+.gg-card { --card-accent: var(--gg-cyan); display: flex; flex-direction: column; }
+
+/* The screen is transparent: the game preview (a layer below the library) shows through it.
+   Only the frame, glow and hover hint are drawn here, on top of the preview. */
+.gg-screen {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: var(--gg-screen-ar);
+  max-height: 70vh;
+  padding: 0;
+  border: 0;
+  border-radius: 14px 14px 0 0;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--gg-line), 0 10px 40px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  transition: box-shadow 250ms ease;
+  color: inherit;
+  font: inherit;
+}
+.gg-screen:hover,
+.gg-screen:focus-visible {
+  outline: none;
+  box-shadow:
+    inset 0 0 0 2px var(--card-accent),
+    0 0 0 1px var(--card-accent),
+    0 0 36px color-mix(in srgb, var(--card-accent) 45%, transparent),
+    0 10px 40px rgba(0, 0, 0, 0.45);
+}
+
+.gg-play {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  translate: -50% 8px;
+  padding: 10px 22px;
+  border-radius: 999px;
+  font: 700 13px 'Orbitron', sans-serif;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #fff;
+  background: color-mix(in srgb, var(--card-accent) 75%, #000);
+  box-shadow: 0 0 24px color-mix(in srgb, var(--card-accent) 60%, transparent);
+  opacity: 0;
+  transition: opacity 200ms ease, translate 200ms ease;
+}
+.gg-screen:hover .gg-play,
+.gg-screen:focus-visible .gg-play { opacity: 1; translate: -50% 0; }
+@media (hover: none) { .gg-play { opacity: 1; translate: -50% 0; } }
+
+.gg-info {
+  flex: 1;
+  padding: 16px 18px 18px;
+  border: 1px solid var(--gg-line);
+  border-top: 0;
+  border-radius: 0 0 14px 14px;
+  background: var(--gg-glass);
+  backdrop-filter: blur(8px);
+}
+.gg-info h3 { margin: 0; font: 700 18px 'Orbitron', sans-serif; letter-spacing: 0.06em; }
+.gg-tagline { margin: 4px 0 10px; color: var(--card-accent); font-weight: 600; }
+.gg-desc { margin: 0; color: var(--gg-muted); line-height: 1.5; font-size: 14px; }
+.gg-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 0; padding: 0; list-style: none; }
+.gg-tags li {
+  padding: 3px 10px;
+  border: 1px solid var(--gg-line);
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--gg-muted);
+}
+
+/* ---------------------------------------------------------------- "coming soon" card */
+
+.gg-soon .gg-screen-empty {
+  display: grid;
+  place-items: center;
+  cursor: default;
+  background: repeating-linear-gradient(135deg, rgba(120, 160, 255, 0.04) 0 12px, transparent 12px 24px);
+  box-shadow: inset 0 0 0 1px var(--gg-line);
+  border: 1px dashed rgba(120, 160, 255, 0.3);
+}
+.gg-soon .gg-info h3 { color: var(--gg-muted); }
+.gg-soon-orbit {
+  position: relative;
+  width: 90px;
+  height: 90px;
+  border: 1px dashed rgba(143, 163, 200, 0.45);
+  border-radius: 50%;
+  animation: gg-spin 9s linear infinite;
+}
+.gg-soon-orbit span {
+  position: absolute;
+  top: -6px;
+  left: calc(50% - 6px);
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--gg-cyan);
+  box-shadow: 0 0 14px var(--gg-cyan);
+}
+@keyframes gg-spin { to { rotate: 360deg; } }
+
+@media (max-width: 520px) {
+  .gg-library { padding: 24px 16px 48px; }
+  .gg-header { margin-bottom: 28px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gg-soon-orbit { animation: none; }
+}

@@ -1,0 +1,226 @@
+/* Space Ranger. Every rule is scoped under .space-ranger so it can't leak into the shell or other games. */
+.space-ranger {
+  --sr-cyan: #5ff3f0;
+  --sr-text: #e6f0ff;
+  --sr-dim: #8a9cc0;
+  --sr-panel: rgba(6, 12, 28, 0.82);
+  --sr-line: rgba(95, 243, 240, 0.28);
+  --sr-good: #3dff9a;
+  --sr-bad: #ff5a5a;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #02030a;
+  color: var(--sr-text);
+  font-family: 'Exo 2', system-ui, sans-serif;
+  user-select: none;
+}
+.space-ranger * { box-sizing: border-box; }
+.space-ranger .sr-canvas,
+.space-ranger .sr-overlay { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.space-ranger .sr-overlay { pointer-events: none; }
+.space-ranger.screen-flight .sr-canvas { cursor: crosshair; }
+.space-ranger .sr-dim { color: var(--sr-dim); }
+.space-ranger .sr-ok { color: var(--sr-good); }
+.space-ranger .sr-warn { color: var(--sr-bad); margin: 6px 0 0; font-size: 13px; }
+
+/* ---------------------------------------------------------------- buttons */
+.space-ranger .sr-btn {
+  padding: 9px 16px;
+  border: 1px solid var(--sr-line);
+  border-radius: 8px;
+  background: rgba(10, 24, 48, 0.75);
+  color: var(--sr-text);
+  font: 600 14px 'Exo 2', sans-serif;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: border-color 150ms, box-shadow 150ms, background 150ms;
+}
+.space-ranger .sr-btn:hover:not(:disabled),
+.space-ranger .sr-btn:focus-visible { border-color: var(--sr-cyan); box-shadow: 0 0 14px rgba(95, 243, 240, 0.35); outline: none; }
+.space-ranger .sr-btn:disabled { opacity: 0.45; cursor: default; }
+.space-ranger .sr-btn.primary { background: linear-gradient(180deg, #1aa8b8, #0d6e86); border-color: var(--sr-cyan); font-family: 'Orbitron', sans-serif; letter-spacing: 0.12em; text-transform: uppercase; }
+.space-ranger .sr-btn.small { padding: 6px 11px; font-size: 13px; }
+
+/* ---------------------------------------------------------------- top bar & status */
+.space-ranger .sr-topbar { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; gap: 8px; z-index: 6; }
+.space-ranger .sr-spacer { flex: 1; }
+.space-ranger .sr-title-exit { position: absolute; top: 12px; left: 12px; z-index: 6; }
+
+.space-ranger .sr-status {
+  position: absolute;
+  top: 56px;
+  left: 14px;
+  padding: 10px 14px;
+  min-width: 180px;
+  border: 1px solid var(--sr-line);
+  border-radius: 10px;
+  background: var(--sr-panel);
+  font-size: 13px;
+  line-height: 1.5;
+  pointer-events: none;
+}
+.space-ranger .sr-sysname { font: 700 15px 'Orbitron', sans-serif; letter-spacing: 0.08em; }
+.space-ranger .sr-sec { font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; font-size: 12px; }
+.space-ranger .sr-credits { color: #ffdd33; font-weight: 700; }
+
+/* ---------------------------------------------------------------- ship bars */
+.space-ranger .sr-bars {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  width: min(300px, calc(50% - 110px));
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--sr-line);
+  border-radius: 10px;
+  background: var(--sr-panel);
+  pointer-events: none;
+}
+.space-ranger .sr-bar { display: grid; grid-template-columns: 52px 1fr 58px; align-items: center; gap: 8px; font-size: 12px; }
+.space-ranger .sr-bar-label { color: var(--sr-dim); text-transform: uppercase; letter-spacing: 0.08em; font-size: 10px; }
+.space-ranger .sr-bar-value { text-align: right; font-variant-numeric: tabular-nums; }
+.space-ranger .sr-bar-track { height: 7px; border-radius: 4px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.space-ranger .sr-bar-fill { display: block; height: 100%; transform-origin: left; transition: transform 120ms linear; background: var(--sr-cyan); }
+.space-ranger .sr-bar.hull .sr-bar-fill { background: #a8b8d8; }
+.space-ranger .sr-bar.fuel .sr-bar-fill { background: #ffb020; }
+.space-ranger .sr-bar.speed .sr-bar-fill { background: #8a7cff; }
+.space-ranger .sr-bar.boost .sr-bar-fill { background: #ff4fd8; }
+.space-ranger .sr-bar.low .sr-bar-fill { background: var(--sr-bad); animation: sr-blink 0.6s steps(2) infinite; }
+
+.space-ranger .sr-alerts { position: absolute; left: 50%; top: 64px; translate: -50% 0; display: flex; gap: 8px; }
+.space-ranger .sr-alert {
+  padding: 5px 12px;
+  border-radius: 6px;
+  border: 1px solid currentColor;
+  background: var(--sr-panel);
+  font: 700 12px 'Orbitron', sans-serif;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--sr-cyan);
+}
+.space-ranger .sr-alert.bad { color: var(--sr-bad); animation: sr-blink 0.8s steps(2) infinite; }
+.space-ranger button.sr-alert.good { color: var(--sr-good); cursor: pointer; }
+
+.space-ranger .sr-messages { position: absolute; left: 50%; bottom: 22px; translate: -50% 0; display: grid; gap: 6px; justify-items: center; pointer-events: none; z-index: 7; width: min(560px, 90%); }
+.space-ranger .sr-msg { padding: 6px 14px; border-radius: 6px; background: var(--sr-panel); border: 1px solid var(--sr-line); font-size: 14px; text-align: center; animation: sr-msg 4.5s ease forwards; }
+.space-ranger .sr-msg.good { color: var(--sr-good); border-color: rgba(61, 255, 154, 0.4); }
+.space-ranger .sr-msg.bad { color: var(--sr-bad); border-color: rgba(255, 90, 90, 0.4); }
+
+/* ---------------------------------------------------------------- panels */
+.space-ranger .sr-panel {
+  position: absolute;
+  inset: 60px max(16px, calc(50% - 560px)) 20px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--sr-line);
+  border-radius: 14px;
+  background: rgba(4, 9, 22, 0.9);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 0 40px rgba(0, 0, 0, 0.6);
+  z-index: 5;
+  overflow: hidden;
+}
+.space-ranger .sr-panel-head { display: flex; align-items: baseline; gap: 14px; padding: 14px 18px; border-bottom: 1px solid var(--sr-line); }
+.space-ranger .sr-panel-head h2 { margin: 0; font: 700 18px 'Orbitron', sans-serif; letter-spacing: 0.1em; text-transform: uppercase; color: var(--sr-cyan); }
+.space-ranger .sr-panel-head .sr-credits { margin-left: auto; font-size: 18px; }
+.space-ranger .sr-close { margin-left: auto; border: 0; background: none; color: var(--sr-dim); font-size: 18px; cursor: pointer; }
+.space-ranger .sr-close:hover { color: var(--sr-text); }
+
+.space-ranger .sr-map-body { flex: 1; display: grid; grid-template-columns: 1fr 300px; min-height: 0; }
+.space-ranger .sr-chart { width: 100%; height: 100%; display: block; background: radial-gradient(ellipse at center, rgba(40, 60, 120, 0.25), transparent 70%); }
+.space-ranger .sr-sys { cursor: pointer; }
+.space-ranger .sr-sys-name { font: 600 1.5px 'Exo 2', sans-serif; fill: var(--sr-dim); text-anchor: middle; pointer-events: none; }
+.space-ranger .sr-sys-name.visited { fill: var(--sr-text); }
+.space-ranger .sr-sys:hover .sr-sys-name { fill: #fff; }
+.space-ranger .sr-here { fill: none; stroke: #fff; stroke-width: 0.25; animation: sr-pulse 1.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.space-ranger .sr-selected { fill: none; stroke: #ffdd33; stroke-width: 0.3; stroke-dasharray: 0.8 0.5; }
+.space-ranger .sr-range-tank { fill: none; stroke: rgba(95, 243, 240, 0.25); stroke-width: 0.15; stroke-dasharray: 0.6 0.6; }
+.space-ranger .sr-range-fuel { fill: rgba(95, 243, 240, 0.05); stroke: rgba(95, 243, 240, 0.55); stroke-width: 0.2; }
+.space-ranger .sr-route { stroke: #ffdd33; stroke-width: 0.25; }
+.space-ranger .sr-route.blocked { stroke: var(--sr-bad); stroke-dasharray: 0.6 0.4; }
+
+.space-ranger .sr-sys-info { padding: 16px 18px; border-left: 1px solid var(--sr-line); overflow: auto; font-size: 14px; }
+.space-ranger .sr-sys-info h3 { margin: 0 0 4px; font: 700 18px 'Orbitron', sans-serif; letter-spacing: 0.06em; }
+.space-ranger .sr-desc { color: var(--sr-dim); line-height: 1.5; }
+.space-ranger .sr-sys-info dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 10px 0; }
+.space-ranger .sr-sys-info dt { color: var(--sr-dim); }
+.space-ranger .sr-sys-info dd { margin: 0; }
+.space-ranger .sr-planets { list-style: none; padding: 0; margin: 0 0 14px; display: grid; gap: 6px; }
+.space-ranger .sr-planets li { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; padding: 6px 8px; border-radius: 6px; background: rgba(255, 255, 255, 0.04); }
+.space-ranger .sr-planets li > :nth-child(2) { grid-column: 1; font-size: 12px; text-transform: capitalize; }
+.space-ranger .sr-planets li > :nth-child(3) { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-size: 12px; }
+.space-ranger .sr-sys-info .sr-btn.primary { width: 100%; }
+.space-ranger .sr-legend { list-style: none; padding: 0; display: grid; gap: 8px; color: var(--sr-dim); }
+.space-ranger .sr-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+.space-ranger .sr-legend i.hollow { border: 1.5px solid var(--sr-dim); }
+
+.space-ranger .sr-dock { inset: 60px max(16px, calc(50% - 380px)) auto; max-height: calc(100% - 80px); }
+.space-ranger .sr-dock-body { padding: 4px 18px 10px; overflow: auto; }
+.space-ranger .sr-dock-body h3 { margin: 14px 0 8px; font: 700 12px 'Orbitron', sans-serif; letter-spacing: 0.2em; text-transform: uppercase; color: var(--sr-dim); }
+.space-ranger .sr-service { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+.space-ranger .sr-dock-actions { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 18px; border-top: 1px solid var(--sr-line); }
+
+.space-ranger .sr-help { inset: 60px max(16px, calc(50% - 340px)) auto; max-height: calc(100% - 80px); }
+.space-ranger .sr-help-body { padding: 4px 20px 16px; overflow: auto; line-height: 1.55; }
+
+/* ---------------------------------------------------------------- controls list */
+.space-ranger .sr-controls { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 14px 0 0; font-size: 13px; }
+.space-ranger .sr-controls dt { color: var(--sr-cyan); font-weight: 700; text-align: right; }
+.space-ranger .sr-controls dd { margin: 0; color: var(--sr-dim); }
+
+/* ---------------------------------------------------------------- title & death */
+.space-ranger .sr-title {
+  position: absolute;
+  left: 7%;
+  top: 50%;
+  translate: 0 -50%;
+  max-width: 460px;
+  padding: 28px 30px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(4, 10, 26, 0.85), rgba(4, 10, 26, 0.55));
+  border: 1px solid var(--sr-line);
+}
+.space-ranger .sr-title h1 {
+  margin: 0;
+  font: 900 clamp(34px, 5vw, 56px) 'Orbitron', sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: linear-gradient(90deg, #ffffff, var(--sr-cyan));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.space-ranger .sr-tagline { margin: 6px 0 16px; color: var(--sr-dim); font-size: 16px; }
+.space-ranger .sr-save { margin: 0 0 14px; color: #ffdd33; font-size: 13px; }
+.space-ranger .sr-title-buttons { display: flex; gap: 10px; }
+
+.space-ranger .sr-dead {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: min(420px, 90%);
+  padding: 26px;
+  text-align: center;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 90, 90, 0.5);
+  background: var(--sr-panel);
+  animation: sr-fade 0.6s 1.4s both;
+}
+.space-ranger .sr-dead h2 { margin: 0 0 8px; font: 900 26px 'Orbitron', sans-serif; letter-spacing: 0.1em; text-transform: uppercase; color: var(--sr-bad); }
+.space-ranger .sr-dead p { color: var(--sr-dim); line-height: 1.5; }
+
+@media (max-width: 760px) {
+  .space-ranger .sr-map-body { grid-template-columns: 1fr; grid-template-rows: 55% 45%; }
+  .space-ranger .sr-sys-info { border-left: 0; border-top: 1px solid var(--sr-line); }
+  .space-ranger .sr-title { left: 16px; right: 16px; max-width: none; }
+  .space-ranger .sr-status { top: 52px; min-width: 0; font-size: 12px; }
+}
+
+@keyframes sr-blink { 50% { opacity: 0.45; } }
+@keyframes sr-pulse { 50% { transform: scale(1.4); opacity: 0.4; } }
+@keyframes sr-fade { from { opacity: 0; translate: -50% -40%; } }
+@keyframes sr-msg { 0% { opacity: 0; translate: 0 -6px; } 8%, 80% { opacity: 1; translate: 0 0; } 100% { opacity: 0; } }

@@ -1,0 +1,63 @@
+/* Space Robots. Everything is scoped under .space-robots so it can't affect the shell or other games. */
+.space-robots {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: #000;
+  color: #fff;
+  font-family: 'Courier New', monospace;
+  font-weight: bold;
+}
+
+/* --px is the size of one virtual pixel; engine/start.ts sets it on resize. */
+.sr-frame { position: relative; --px: 1px; }
+.sr-frame canvas { display: block; width: 100%; height: 100%; }
+
+.sr-hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  font-size: calc(var(--px) * 8);
+  line-height: 1.25;
+}
+.sr-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: space-between;
+  padding: calc(var(--px) * 3) calc(var(--px) * 5);
+}
+.sr-top { top: 0; }
+.sr-bottom { bottom: 0; }
+.sr-message {
+  position: absolute;
+  top: 44%;
+  left: 0;
+  right: 0;
+  text-align: center;
+}
+.sr-message p { margin: 1em 0 0; }
+.sr-big { font-size: 2em; color: #ffdd33; }
+.sr-dim { color: #88aacc; }
+
+.sr-exit {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 2;
+  padding: 6px 12px;
+  border: 2px solid #88aacc;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #88aacc;
+  font: bold 13px 'Courier New', monospace;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+}
+.sr-exit:hover,
+.sr-exit:focus-visible { color: #ffdd33; border-color: #ffdd33; outline: none; }
