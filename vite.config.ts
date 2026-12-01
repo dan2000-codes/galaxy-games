@@ -18,7 +18,7 @@ export default defineConfig(({ mode }) => {
     plugins: [react(), ...(web ? [] : [viteSingleFile()])],
     resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
     build: {
-      outDir: web ? 'dist-web' : 'dist',
+      outDir: web ? 'dist-web' : 'docs',
       // three.js + the scene is one big chunk by nature; don't warn about it.
       chunkSizeWarningLimit: 2000,
       // Inline every asset (fonts, icon) into the single file.
