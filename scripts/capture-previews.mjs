@@ -8,6 +8,8 @@
  * start screen, then grabs a short burst of frames and encodes them as a looping GIF.
  * Set BROWSER=<path to chrome/edge> if it can't find one, URL=... if the dev server isn't on :5173,
  * and GPU=1 to render on the graphics card instead of in software (needed for smooth 3D).
+ * The game's clock is slowed while recording, so previews play smoothly at true speed (× SLOWMO,
+ * default 1.4, to keep busy games calm in a small card).
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -22,6 +24,8 @@ const BASE = process.env.URL ?? 'http://localhost:5173/';
 const VIEW = { width: 960, height: 600 };
 const OUT = { width: 480, height: 300 };
 const FPS = 10;
+/** Play previews back this much slower than real time (fast games look frantic in a small card). */
+const SLOWMO = Number(process.env.SLOWMO ?? 1.4);
 const SECONDS = 3.2;
 /** Time for the game's code, models and intro to settle before recording. */
 const WARMUP_MS = 4000;
@@ -73,9 +77,35 @@ if (process.argv.includes('--encode-only')) {
   const size = OUT.width * OUT.height * 4;
   for (const id of ids) {
     const raw = readFileSync(`${CACHE}${id}.bin`);
-    encode(id, Array.from({ length: raw.length / size }, (_, i) => new Uint8Array(raw.subarray(i * size, (i + 1) * size))));
+    const times = existsSync(`${CACHE}${id}.json`) ? JSON.parse(readFileSync(`${CACHE}${id}.json`, 'utf8')) : null;
+    encode(id, Array.from({ length: raw.length / size }, (_, i) => new Uint8Array(raw.subarray(i * size, (i + 1) * size))), times);
   }
   process.exit(0);
+}
+
+/**
+ * Injected into each page: a slow-motion clock. While recording, the page's time (performance.now,
+ * requestAnimationFrame, Date.now) runs slower, so the game only moves about one GIF frame's worth
+ * between screenshots however long each screenshot takes. That keeps previews smooth and true to speed.
+ */
+function slowClock() {
+  const realPerf = performance.now.bind(performance);
+  const realDate = Date.now.bind(Date);
+  const raf = window.requestAnimationFrame.bind(window);
+  let speed = 1;
+  let realBase = realPerf();
+  let virtBase = realBase;
+  const virt = (real) => virtBase + (real - realBase) * speed;
+  const dateOffset = realDate() - realBase;
+  performance.now = () => virt(realPerf());
+  Date.now = () => Math.round(virt(realPerf()) + dateOffset);
+  window.requestAnimationFrame = (cb) => raf((t) => cb(virt(t)));
+  window.__setCaptureSpeed = (s) => {
+    const now = realPerf();
+    virtBase = virt(now);
+    realBase = now;
+    speed = s;
+  };
 }
 
 const browser = await puppeteer.launch({
@@ -91,25 +121,35 @@ const browser = await puppeteer.launch({
 try {
   for (const id of ids) {
     const page = await browser.newPage();
+    await page.evaluateOnNewDocument(slowClock);
     page.on('pageerror', (e) => console.warn(`  [${id}] page error: ${e.message}`));
     await page.goto(`${BASE}#/play/${id}`, { waitUntil: 'load', timeout: 60_000 });
     await page.waitForSelector('.gg-window canvas', { timeout: 60_000 });
     await new Promise((r) => setTimeout(r, WARMUP_MS));
 
     const frames = [];
+    // The game's own time at each frame (its clock is slowed while recording, see slowClock), so the
+    // GIF shows each frame for as long as really passed in the game.
+    const times = [];
     const frameMs = 1000 / FPS;
     const count = Math.round(SECONDS * FPS);
-    let next = Date.now();
+    let speed = 0.3;
+    await page.evaluate((s) => window.__setCaptureSpeed(s), speed);
     for (let i = 0; i < count; i++) {
+      const start = Date.now();
+      times.push(await page.evaluate(() => performance.now()));
       const png = PNG.sync.read(Buffer.from(await page.screenshot({ type: 'png' })));
       frames.push(downscale(png.data, png.width, png.height, png.width / OUT.width));
-      next += frameMs;
-      await new Promise((r) => setTimeout(r, Math.max(0, next - Date.now())));
+      // aim for one frame's worth of game time per screenshot, however long they're taking
+      const took = Math.max(1, Date.now() - start);
+      speed = Math.min(1, Math.max(0.03, (speed + frameMs / took) / 2));
+      await page.evaluate((s) => window.__setCaptureSpeed(s), speed);
     }
     await page.close();
     mkdirSync(CACHE, { recursive: true });
     writeFileSync(`${CACHE}${id}.bin`, Buffer.concat(frames.map((f) => Buffer.from(f))));
-    encode(id, frames);
+    writeFileSync(`${CACHE}${id}.json`, JSON.stringify(times));
+    encode(id, frames, times);
   }
 } finally {
   await browser?.close();
@@ -120,7 +160,11 @@ try {
  * after the first frame only the pixels that changed are stored; the rest are transparent, so the
  * previous frame shows through. Small flickers (twinkling stars) count as unchanged.
  */
-function encode(id, frames) {
+function encode(id, frames, times) {
+  // each frame shows until the next was taken (×SLOWMO, to calm busy games); the last for the average
+  const gaps = times ? times.slice(1).map((t, i) => t - times[i]) : [];
+  const avg = gaps.length ? gaps.reduce((a, b) => a + b, 0) / gaps.length : 1000 / FPS;
+  const delayOf = (i) => Math.round(((gaps[i] ?? avg) * SLOWMO) / 10) * 10;
   const sample = new Uint8Array(frames.length * frames[0].length);
   frames.forEach((f, i) => sample.set(f, i * f.length));
   const palette = quantize(sample, COLORS - 1, { format: 'rgb565' });
@@ -147,7 +191,7 @@ function encode(id, frames) {
     }
     gif.writeFrame(index, OUT.width, OUT.height, {
       ...(i === 0 ? { palette, repeat: 0 } : {}),
-      delay: 1000 / FPS,
+      delay: delayOf(i),
       transparent: true,
       transparentIndex: clear,
       dispose: 1,
@@ -156,5 +200,5 @@ function encode(id, frames) {
   gif.finish();
   const file = `${gamesDir}${id}/preview.gif`;
   writeFileSync(file, gif.bytes());
-  console.log(`${id}: ${frames.length} frames, ${(gif.bytes().length / 1024).toFixed(0)} KB → ${file}`);
+  console.log(`${id}: ${frames.length} frames, ${Math.round(avg)} ms of game time apart (each shown ${Math.round(avg * SLOWMO)} ms), ${(gif.bytes().length / 1024).toFixed(0)} KB → ${file}`);
 }

@@ -2,7 +2,7 @@
 
 A library of space-themed browser games, built with **React**, **three.js** and **Vite**.
 
-The home page is deliberately light: every game is a card with an **animated GIF of its start screen**, and no game code is downloaded until you click one. The game then loads and grows out of its card to fill the window. Press **Esc** or the game's library button and it shrinks back into its card (it stays loaded, so opening it again is instant and keeps its state).
+The home page is deliberately light: every game is a card with an **animated GIF of its start screen**, and no game code is downloaded until you click one. The game then loads and grows out of its card to fill the window. Press **Esc** or the game's library button and it shrinks back into its card (it stays loaded, so opening it again is instant and keeps its state). The cards are ordered by what you play: the game you played last comes first, then the rest by how often you've played them (remembered in the browser).
 
 It is a fully static, client-only app: **no server is needed**. Each game saves its own high scores and settings in the browser's `localStorage`.
 
@@ -54,6 +54,7 @@ src/shell/                 The library (knows nothing about any particular game)
   games.ts                 The list of games: one line per game
   App.tsx                  Library + a GameWindow for each game opened so far, Esc to exit, page title
   Library.tsx              Home page: header and game cards (preview GIFs)
+  playHistory.ts           Remembers plays; orders the cards (last played, then most played)
   GameWindow.tsx           Hosts an opened game; animates grow / shrink between card and full screen
   useRoute.ts              Hash router (#/play/<id>), works from file://
   Starfield.tsx            2D-canvas star backdrop for the library
