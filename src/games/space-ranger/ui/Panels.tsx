@@ -2,6 +2,7 @@
 import { SECURITY, UPGRADES, UPGRADE_LABEL, type UpgradeKind } from '../config';
 import { nextUpgrade, rankFor, refuelCost, repairCost, stats } from '../logic/pilot';
 import { useRanger } from '../store';
+import { useTouchMode } from '@/shell/touch';
 import { useEngine } from './engineContext';
 
 export function TitleScreen() {
@@ -38,6 +39,7 @@ export function TitleScreen() {
 }
 
 export function Controls() {
+  if (useTouchMode()) return <TouchControlsHelp />;
   return (
     <dl className="sr-controls">
       <dt>Mouse</dt>
@@ -66,6 +68,29 @@ export function Controls() {
   );
 }
 
+function TouchControlsHelp() {
+  return (
+    <dl className="sr-controls">
+      <dt>Left stick</dt>
+      <dd>steer</dd>
+      <dt>Fire</dt>
+      <dd>hold to fire lasers</dd>
+      <dt>Thr + / −</dt>
+      <dd>throttle up / down</dd>
+      <dt>⟲ ⟳</dt>
+      <dd>roll</dd>
+      <dt>Boost</dt>
+      <dd>hold to boost</dd>
+      <dt>Tgt</dt>
+      <dd>next target</dd>
+      <dt>Map</dt>
+      <dd>galaxy map &amp; hyperspace jump</dd>
+      <dt>Dock</dt>
+      <dd>slow down at the green bay, then tap "Tap to dock"</dd>
+    </dl>
+  );
+}
+
 export function HelpPanel() {
   const setHelpOpen = useRanger((s) => s.setHelpOpen);
   return (
@@ -88,7 +113,7 @@ export function HelpPanel() {
         </p>
         <p>
           The <b>yellow pip</b> shows where to aim to hit your target. Pirates near you <b>mass-lock</b> your hyperdrive: deal with
-          them, or fly away first. To dock, slow down and fly into the green bay, then press <b>F</b>.
+          them, or fly away first. To dock, slow down and fly into the green bay, then press <b>F</b> (or tap <b>Tap to dock</b>).
         </p>
         <Controls />
       </div>

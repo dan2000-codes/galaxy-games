@@ -4,6 +4,9 @@ import { attachInput } from './core/Input';
 import { unlockAudio } from './core/Sound';
 import { VIEW_H, VIEW_W } from './Tuning';
 
+/** Room (px) the touch controls need in each bottom corner (see .sr-touch in space-robots.css). */
+const TOUCH_SPACE = 190;
+
 export interface StartOptions {
   /** Skip the title screen. */
   autoStart?: boolean;
@@ -19,6 +22,8 @@ export interface GameHandle {
   setActive(active: boolean): void;
   /** false while another game covers this one: skip updating and drawing. */
   setVisible(visible: boolean): void;
+  /** On-screen touch controls shown: shrink the screen so they don't cover it. */
+  setTouchControls(on: boolean): void;
   /** Stops everything and frees resources. */
   stop(): void;
 }
@@ -43,8 +48,21 @@ export function startGame(canvas: HTMLCanvasElement, frame: HTMLElement, options
    * The Galaxy Games shell always gives a game a full-window box (it shrinks the preview with a
    * CSS transform), so the window size is the right size here too.
    */
+  let touchControls = false;
   function resize() {
-    const scale = Math.min(window.innerWidth / VIEW_W, window.innerHeight / VIEW_H);
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    let scale = Math.min(W / VIEW_W, H / VIEW_H);
+    let below = 0;
+    if (touchControls) {
+      // Leave room for the controls in the bottom corners: either beside the screen (landscape)
+      // or in a strip below it (portrait), whichever leaves the bigger screen.
+      const beside = Math.min((W - 2 * TOUCH_SPACE) / VIEW_W, H / VIEW_H);
+      const under = Math.min(W / VIEW_W, (H - TOUCH_SPACE) / VIEW_H);
+      scale = Math.max(beside, under);
+      if (under > beside) below = TOUCH_SPACE;
+    }
+    (frame.parentElement as HTMLElement).style.paddingBottom = `${below}px`;
     const w = Math.floor(VIEW_W * scale);
     const h = Math.floor(VIEW_H * scale);
     frame.style.width = `${w}px`;
@@ -112,6 +130,10 @@ export function startGame(canvas: HTMLCanvasElement, frame: HTMLElement, options
     setActive,
     setVisible(v: boolean) {
       visible = v;
+    },
+    setTouchControls(on: boolean) {
+      touchControls = on;
+      resize();
     },
     stop() {
       setActive(false);

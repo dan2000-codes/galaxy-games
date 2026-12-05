@@ -3,6 +3,7 @@
   position: relative;
   width: 100%;
   height: 100%;
+  box-sizing: border-box; /* start.ts pads the bottom to make room for touch controls */
   display: flex;
   align-items: center;
   justify-content: center;
@@ -61,3 +62,25 @@
 }
 .sr-exit:hover,
 .sr-exit:focus-visible { color: #ffdd33; border-color: #ffdd33; outline: none; }
+
+/* ---------------------------------------------------------------- touch controls */
+
+.space-robots .sr-stick { left: 24px; bottom: 24px; --tc-color: 136, 170, 204; }
+.space-robots .sr-fire {
+  right: 28px;
+  bottom: 34px;
+  width: 112px;
+  height: 112px;
+  --tc-color: 255, 221, 51;
+  font: bold 18px 'Courier New', monospace;
+  letter-spacing: 0.1em;
+}
+/* Title / game over: tap anywhere on the screen to start. */
+.space-robots .sr-tap-start {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 0;
+  background: transparent;
+  touch-action: manipulation;
+}

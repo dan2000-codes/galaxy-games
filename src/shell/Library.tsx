@@ -1,4 +1,4 @@
-/** The home page: a library of game cards. Each card's "screen" is where that game's live preview sits. */
+/** The home page: a library of game cards. Each card's "screen" shows the game's preview GIF; clicking it opens the game. */
 import { useMemo, type CSSProperties } from 'react';
 import type { GameEntry } from './types';
 
@@ -37,13 +37,14 @@ export function Library({ games, onPlay, registerSlot, hidden }: Props) {
         <div className="gg-grid">
           {games.map((g) => (
             <article key={g.id} className="gg-card" style={{ '--card-accent': g.accent } as CSSProperties}>
-              {/* Transparent "screen": the game's live preview shows through from the layer beneath. */}
+              {/* The game grows out of (and shrinks back into) this screen. */}
               <button
                 ref={slotRefs[g.id]}
                 className="gg-screen"
                 onClick={() => onPlay(g.id)}
                 aria-label={`Play ${g.title}`}
               >
+                <img className="gg-preview" src={g.preview} alt="" decoding="async" />
                 <span className="gg-play">▶ Play</span>
               </button>
               <div className="gg-info">

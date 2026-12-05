@@ -65,6 +65,8 @@ export class Overlay {
     lead: THREE.Vector3 | null;
     steer: { x: number; y: number } | null;
     hitFlash: number;
+    /** Touch controls fill the bottom-right corner: draw the radar top right, under the ship bars. */
+    radarTop?: boolean;
   }) {
     const { ctx } = this;
     const { camera, shipPos, contacts } = opts;
@@ -154,7 +156,7 @@ export class Overlay {
       }
     }
 
-    this.radar(shipPos, opts.shipQuat, contacts);
+    this.radar(shipPos, opts.shipQuat, contacts, !!opts.radarTop);
   }
 
   private brackets(x: number, y: number, s: number, lw: number) {
@@ -195,10 +197,10 @@ export class Overlay {
   }
 
   /** Top-down radar: forward is up. Above/below you is shown with ▲/▼. */
-  private radar(shipPos: THREE.Vector3, q: THREE.Quaternion, contacts: Contact[]) {
+  private radar(shipPos: THREE.Vector3, q: THREE.Quaternion, contacts: Contact[], top: boolean) {
     const { ctx } = this;
     const R = Math.min(78, this.h * 0.11);
-    const x0 = this.w - R - 18, y0 = this.h - R - 18;
+    const x0 = this.w - R - 18, y0 = top ? 176 + R : this.h - R - 18;
     ctx.fillStyle = 'rgba(6,14,30,0.6)';
     ctx.strokeStyle = 'rgba(95,243,240,0.35)';
     ctx.beginPath();

@@ -3,6 +3,7 @@
  * Gameplay lives in ./engine (three.js), rules in ./logic (pure, tested), UI state in ./store.
  */
 import { useEffect, useRef, useState } from 'react';
+import { useTouchMode } from '@/shell/touch';
 import type { GameProps } from '@/shell/types';
 import { Engine } from './engine/Engine';
 import { useRanger } from './store';
@@ -10,6 +11,7 @@ import { EngineContext } from './ui/engineContext';
 import { GalaxyMap } from './ui/GalaxyMap';
 import { FlightHud, Messages, TopBar } from './ui/Hud';
 import { DeadPanel, DockPanel, HelpPanel, TitleScreen } from './ui/Panels';
+import { TouchControls } from './ui/TouchControls';
 import './space-ranger.css';
 
 export function SpaceRangerGame({ active, visible, onExit }: GameProps) {
@@ -18,6 +20,7 @@ export function SpaceRangerGame({ active, visible, onExit }: GameProps) {
   const overlay = useRef<HTMLCanvasElement>(null);
   const [engine, setEngine] = useState<Engine | null>(null);
   const { screen, mapOpen, helpOpen } = useRanger();
+  const touch = useTouchMode() && active;
 
   useEffect(() => {
     const e = new Engine(root.current!, canvas.current!, overlay.current!);
@@ -34,12 +37,17 @@ export function SpaceRangerGame({ active, visible, onExit }: GameProps) {
     engine?.setVisible(visible);
   }, [engine, visible]);
 
+  useEffect(() => {
+    engine?.setTouchLayout(touch);
+  }, [engine, touch]);
+
   return (
     <EngineContext.Provider value={engine}>
-      <div ref={root} className={`space-ranger screen-${screen}`}>
+      <div ref={root} className={`space-ranger screen-${screen}${touch ? ' touch' : ''}`}>
         <canvas ref={canvas} className="sr-canvas" />
         <canvas ref={overlay} className="sr-overlay" />
         {screen === 'flight' && <FlightHud />}
+        {touch && screen === 'flight' && !mapOpen && !helpOpen && <TouchControls />}
         {screen === 'title' && <TitleScreen />}
         {screen === 'docked' && !mapOpen && <DockPanel />}
         {screen === 'dead' && <DeadPanel />}

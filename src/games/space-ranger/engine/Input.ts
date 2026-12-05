@@ -1,6 +1,8 @@
 /**
  * Keyboard + mouse state. Attached only while the game is open (active).
  * Mouse position is a virtual joystick: its offset from the screen centre steers the ship.
+ * On-screen touch controls feed the same state through setStick / setVirtualKey; raw touches on
+ * the canvas are ignored, so a thumb on a button doesn't also steer or fire.
  */
 const GAME_KEYS = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight', 'Tab']);
 
@@ -48,6 +50,20 @@ export class Input {
     this.pressed.clear();
   }
 
+  /** Touch stick: x, y in -1..1 (right / down positive), the same scale as the mouse offset. */
+  setStick(x: number, y: number) {
+    this.mouse.x = x;
+    this.mouse.y = y;
+  }
+
+  /** Touch button: hold / release a key. Only the first `down` counts as a press. */
+  setVirtualKey(code: string, down: boolean) {
+    if (down) {
+      if (!this.held.has(code)) this.pressed.add(code);
+      this.held.add(code);
+    } else this.held.delete(code);
+  }
+
   /** Re-centre the virtual joystick (e.g. on launch), so the ship doesn't start spinning. */
   centreMouse() {
     this.mouse.x = 0;
@@ -73,6 +89,7 @@ export class Input {
     this.held.delete(e.code);
   };
   private onMove = (e: PointerEvent) => {
+    if (e.pointerType === 'touch') return;
     // The game fills the window while it's being played, so the root's box is the screen.
     const r = this.root.getBoundingClientRect();
     const half = Math.min(r.width, r.height) / 2 || 1;
@@ -80,6 +97,7 @@ export class Input {
     this.mouse.y = (e.clientY - (r.top + r.height / 2)) / half;
   };
   private onDown = (e: PointerEvent) => {
+    if (e.pointerType === 'touch') return;
     if (e.button === 0) this.mouseDown = true;
     this.onMove(e);
   };

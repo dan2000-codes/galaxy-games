@@ -1,18 +1,19 @@
 /**
  * The contract between the Galaxy Games shell and each game.
  *
- * A game is a React component that fills its parent box. The shell always keeps it mounted:
- * while it sits in the library it is a live, shrunk-down preview (`active: false`), and when the
- * player opens it the same instance grows to fill the screen (`active: true`).
+ * A game is a React component that fills its parent box. The library only shows each game's
+ * preview GIF; a game's code is downloaded and the component mounted the first time it is opened.
+ * After that it stays mounted (hidden behind its card, `active: false`) so it keeps its state if
+ * the player opens it again.
  */
 import type { ComponentType } from 'react';
 
 export interface GameProps {
-  /** true when the game fills the screen and has the player's attention; false while it is a library preview. */
+  /** true when the game fills the screen and has the player's attention; false once it is closed. */
   active: boolean;
   /**
-   * false while another game fills the screen and covers this one: stop rendering to save power.
-   * (The last frame stays on the canvas, so the card still looks right while it shrinks back.)
+   * false once the game has shrunk back behind its card: stop rendering to save power.
+   * (It stays true during the shrink animation, so the game keeps drawing while it is on screen.)
    */
   visible: boolean;
   /** Ask the shell to return to the library. */
@@ -29,6 +30,11 @@ export interface GameMeta {
   tags: string[];
   /** Accent colour for the card glow. */
   accent: string;
+  /**
+   * URL of the animated card preview (import it: `import preview from './preview.gif'`).
+   * Recorded at 16:10 by `npm run previews` (scripts/capture-previews.mjs).
+   */
+  preview: string;
 }
 
 export interface GameEntry extends GameMeta {

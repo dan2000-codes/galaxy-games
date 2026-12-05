@@ -10,6 +10,20 @@
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      // The multi-file build (docs/) can't run from disk: browsers block module scripts on file://.
+      // Say so instead of showing a blank page. (The single-file build has rendered by now.)
+      if (location.protocol === 'file:')
+        setTimeout(function () {
+          var root = document.getElementById('root');
+          if (root.hasChildNodes()) return;
+          root.innerHTML =
+            '<div style="max-width:560px;margin:15vh auto;padding:0 24px;font:16px/1.6 system-ui,sans-serif;color:#eaf2ff">' +
+            '<h1 style="font-size:24px">Galaxy Games needs to be served over http</h1>' +
+            '<p style="color:#8fa3c8">This build loads each game only when it is opened, and browsers block that for pages opened straight from disk.</p>' +
+            '<p style="color:#8fa3c8">To view it locally run <code style="color:#5ff3f0">npm run preview</code>, or build a single file you can open from disk with <code style="color:#5ff3f0">npm run build:single</code>.</p></div>';
+        }, 1500);
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

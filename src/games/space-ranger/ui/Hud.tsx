@@ -2,6 +2,7 @@
 import { SECURITY } from '../config';
 import { rankFor } from '../logic/pilot';
 import { useRanger } from '../store';
+import { useTouchMode } from '@/shell/touch';
 import { useEngine } from './engineContext';
 
 function Bar({ label, value, max, kind, text }: { label: string; value: number; max: number; kind: string; text?: string }) {
@@ -58,6 +59,7 @@ export function TopBar({ onExit }: { onExit: () => void }) {
 export function FlightHud() {
   const engine = useEngine();
   const { hud, pilot } = useRanger();
+  const touch = useTouchMode();
   if (!engine || !pilot) return null;
   const sys = engine.galaxy.systems[pilot.systemId]!;
   const sec = SECURITY[sys.security]!;
@@ -89,7 +91,7 @@ export function FlightHud() {
         {hud.boosting && <div className="sr-alert">Boost</div>}
         {hud.dockable && (
           <button className="sr-alert good" onClick={() => engine.dock()}>
-            Press F to dock
+            {touch ? 'Tap to dock' : 'Press F to dock'}
           </button>
         )}
       </div>

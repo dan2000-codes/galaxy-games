@@ -16,6 +16,17 @@ function onBlur() {
   held.clear();
 }
 
+/**
+ * On-screen touch controls press and release keys through here, so the game can't tell them apart
+ * from the keyboard. Holding is idempotent: only the first `down` counts as a press.
+ */
+export function setVirtualKey(code: string, down: boolean) {
+  if (down) {
+    if (!held.has(code)) pressed.add(code);
+    held.add(code);
+  } else held.delete(code);
+}
+
 /** Start listening to the keyboard. Returns a function that stops listening. */
 export function attachInput(): () => void {
   window.addEventListener('keydown', onKeyDown);

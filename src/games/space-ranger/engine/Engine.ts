@@ -50,6 +50,7 @@ export class Engine {
   private readonly tunnel = new Tunnel();
   private readonly overlay: Overlay;
   private readonly input: Input;
+  private touchLayout = false;
   private readonly audio = new Audio();
   private world: SystemWorld;
   private pirates: Pirate[] = [];
@@ -118,6 +119,21 @@ export class Engine {
   /** false while another game covers this one: skip updating and rendering. */
   setVisible(v: boolean) {
     this.visible = v;
+  }
+
+  /** On-screen touch controls are showing (moves the radar out of their way). */
+  setTouchLayout(on: boolean) {
+    this.touchLayout = on;
+  }
+
+  /** On-screen touch controls: steer (x, y in -1..1, right / down positive). */
+  touchStick(x: number, y: number) {
+    this.input.setStick(x, y);
+  }
+
+  /** On-screen touch controls: hold / release a key (e.g. 'Space' to fire, 'KeyT' for next target). */
+  touchKey(code: string, down: boolean) {
+    this.input.setVirtualKey(code, down);
   }
 
   /** Title screen → start (continuing the saved career, or a new one). */
@@ -603,6 +619,7 @@ export class Engine {
       lead: this.target ? lead : null,
       steer: this.input.mouse,
       hitFlash: this.hitFlash,
+      radarTop: this.touchLayout,
     });
   }
 

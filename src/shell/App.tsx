@@ -1,7 +1,9 @@
 /**
- * Galaxy Games shell: the library home page plus one GameWindow per game.
- * Every game stays mounted, so its card shows a live, shrunk copy of its start page, and opening
- * it grows that same copy to full screen (see GameWindow.tsx).
+ * Galaxy Games shell: the library home page plus a GameWindow for each game that has been opened.
+ *
+ * The library itself is light: each card shows a preview GIF, and no game code is downloaded until
+ * the player opens that game. An opened game then stays mounted (hidden behind its card) so it
+ * keeps its state, and opening it again just grows it back to full screen (see GameWindow.tsx).
  */
 import { useCallback, useEffect, useState } from 'react';
 import { GAMES, findGame } from './games';
@@ -9,26 +11,17 @@ import { GameWindow } from './GameWindow';
 import { Library } from './Library';
 import { Starfield } from './Starfield';
 import { useRoute } from './useRoute';
+import './touch'; // start detecting touch-only devices (sets html.gg-touch)
 import './shell.css';
-
-/** Card screens use the window's aspect ratio (within limits) so the preview really is the screen, shrunk. */
-function useScreenAspect() {
-  useEffect(() => {
-    const set = () => {
-      const ar = Math.min(1.9, Math.max(0.62, window.innerWidth / window.innerHeight));
-      document.documentElement.style.setProperty('--gg-screen-ar', String(ar));
-    };
-    set();
-    window.addEventListener('resize', set);
-    return () => window.removeEventListener('resize', set);
-  }, []);
-}
 
 export function App() {
   const { playing, open, close } = useRoute();
   const current = findGame(playing);
   const [slots, setSlots] = useState<Record<string, HTMLElement | null>>({});
-  useScreenAspect();
+  // Ids of every game opened so far: only these are downloaded and mounted.
+  const [loaded, setLoaded] = useState<string[]>(() => (current ? [current.id] : []));
+
+  if (current && !loaded.includes(current.id)) setLoaded([...loaded, current.id]);
 
   const registerSlot = useCallback((id: string, el: HTMLElement | null) => {
     setSlots((s) => (s[id] === el ? s : { ...s, [id]: el }));
@@ -47,8 +40,8 @@ export function App() {
     <>
       <Starfield paused={!!current} />
       <Library games={GAMES} onPlay={open} registerSlot={registerSlot} hidden={!!current} />
-      {GAMES.map((g) => (
-        <GameWindow key={g.id} game={g} slot={slots[g.id] ?? null} open={current?.id === g.id} visible={!current || current.id === g.id} onExit={close} />
+      {GAMES.filter((g) => loaded.includes(g.id)).map((g) => (
+        <GameWindow key={g.id} game={g} slot={slots[g.id] ?? null} open={current?.id === g.id} onExit={close} />
       ))}
     </>
   );
