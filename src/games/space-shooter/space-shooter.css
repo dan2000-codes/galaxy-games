@@ -1,0 +1,44 @@
+/* Space Shooter. Everything is scoped under .space-shooter so it can't affect the shell or other games. */
+.space-shooter {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: #03040c;
+  /* drag-to-fly: no scrolling, zooming or text selection while playing */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.space-shooter .ss-frame { position: relative; box-shadow: 0 0 60px rgba(95, 243, 240, 0.08); }
+.space-shooter canvas { display: block; width: 100%; height: 100%; }
+
+.space-shooter .ss-btn {
+  padding: 6px 11px;
+  border: 1px solid rgba(120, 160, 255, 0.35);
+  border-radius: 8px;
+  background: rgba(3, 4, 12, 0.6);
+  color: #c8d4ee;
+  font: 700 12px 'Orbitron', sans-serif;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.space-shooter .ss-btn:hover,
+.space-shooter .ss-btn:focus-visible { color: #5ff3f0; border-color: #5ff3f0; outline: none; }
+.space-shooter .ss-exit { position: absolute; top: 10px; left: 10px; }
+.space-shooter .ss-corner { position: absolute; top: 10px; right: 10px; display: flex; gap: 6px; }
+
+/* Tablet bomb button: bottom right of the screen (beside the playfield in landscape). */
+.space-shooter .ss-bomb {
+  right: 22px;
+  bottom: 26px;
+  width: 92px;
+  height: 92px;
+  font-size: 15px;
+  --tc-color: 255, 90, 90;
+}

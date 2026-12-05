@@ -11,6 +11,8 @@ It is a fully static, client-only app: **no server is needed**. Each game saves 
 | **Gem Cascade** | 3D match-3 puzzle across six sectors of deep space | [src/games/gem-cascade/README.md](src/games/gem-cascade/README.md) |
 | **Space Ranger** | 3D space exploration and combat: chart 28 systems, survey planets, hunt pirates (more in less safe systems) | [src/games/space-ranger/README.md](src/games/space-ranger/README.md) |
 | **Space Robots** | Retro arcade shooter: robot grids, swoops, a 3D vortex and a boss carrier (keyboard) | [src/games/space-robots/README.md](src/games/space-robots/README.md) |
+| **Space Shooter** | Vertical-scrolling shooter over enemy space bases: turrets, squadrons, bosses, weapon upgrades | [src/games/space-shooter/README.md](src/games/space-shooter/README.md) |
+| **Star Ball** | Neon space pinball: planet bumpers, a black hole, jackpots and Supernova multiball | [src/games/star-ball/README.md](src/games/star-ball/README.md) |
 
 ## Running
 
@@ -23,7 +25,7 @@ npm run typecheck
 
 ### Tablets and phones
 
-On a device with a touchscreen and no mouse or keyboard, the games show **on-screen controls**: a joystick and FIRE button in Space Robots (tap the screen to start), and a flight stick plus Fire, Boost, Throttle, Roll and Target buttons in Space Ranger. Gem Cascade is played by tapping and dragging, so it needs none.
+On a device with a touchscreen and no mouse or keyboard, the games show **on-screen controls**: a joystick and FIRE button in Space Robots (tap the screen to start), a flight stick plus Fire, Boost, Throttle, Roll and Target buttons in Space Ranger, drag-to-fly with auto-fire plus a BOMB button in Space Shooter, and left / right halves of the screen for the flippers in Star Ball (hold the right side to pull the plunger). Gem Cascade is played by tapping and dragging, so it needs none.
 
 Detection follows the player: touching the screen turns the controls on, and pressing a key or moving a mouse turns them off. So a tablet with a keyboard attached, or a touchscreen laptop, uses whichever input you pick up.
 
