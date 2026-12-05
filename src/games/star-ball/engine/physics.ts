@@ -2,7 +2,7 @@
  * Ball physics (pure, tested): the ball against line walls, round posts and bumpers, and the
  * flippers (tapered capsules that sweep the ball along with their own motion).
  */
-import { FLIPPER, MAX_SPEED } from './constants';
+import { FLIPPER, GRAVITY, MAX_SPEED, RAMP } from './constants';
 
 export interface Ball {
   x: number;
@@ -193,4 +193,94 @@ export function clampSpeed(b: Ball) {
     b.vx *= MAX_SPEED / s;
     b.vy *= MAX_SPEED / s;
   }
+}
+
+// ------------------------------------------------------------------ ramps
+
+/** A ramp's track, sampled densely along a smooth curve through its control points. */
+export interface RampPath {
+  x: number[];
+  y: number[];
+  z: number[];
+  /** Distance travelled (3D) at each sample. */
+  s: number[];
+  length: number;
+}
+
+function catmull(p0: number, p1: number, p2: number, p3: number, t: number) {
+  const t2 = t * t;
+  return 0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t2 * t);
+}
+
+export function buildRampPath(points: [number, number, number][], perSegment = 24): RampPath {
+  const p: RampPath = { x: [], y: [], z: [], s: [], length: 0 };
+  const n = points.length;
+  for (let i = 0; i < n - 1; i++) {
+    const a = points[Math.max(0, i - 1)]!;
+    const b = points[i]!;
+    const c = points[i + 1]!;
+    const d = points[Math.min(n - 1, i + 2)]!;
+    for (let k = 0; k < perSegment; k++) {
+      const t = k / perSegment;
+      p.x.push(catmull(a[0], b[0], c[0], d[0], t));
+      p.y.push(catmull(a[1], b[1], c[1], d[1], t));
+      p.z.push(Math.max(0, catmull(a[2], b[2], c[2], d[2], t)));
+    }
+  }
+  const last = points[n - 1]!;
+  p.x.push(last[0]);
+  p.y.push(last[1]);
+  p.z.push(last[2]);
+  let s = 0;
+  p.s.push(0);
+  for (let i = 1; i < p.x.length; i++) {
+    s += Math.hypot(p.x[i]! - p.x[i - 1]!, p.y[i]! - p.y[i - 1]!, p.z[i]! - p.z[i - 1]!);
+    p.s.push(s);
+  }
+  p.length = s;
+  return p;
+}
+
+/** Position and unit tangent (3D) at distance s along the track. */
+export function rampAt(p: RampPath, s: number) {
+  const S = p.s;
+  let lo = 0;
+  let hi = S.length - 1;
+  s = Math.max(0, Math.min(p.length, s));
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (S[mid]! <= s) lo = mid;
+    else hi = mid;
+  }
+  const seg = S[hi]! - S[lo]! || 1;
+  const t = (s - S[lo]!) / seg;
+  const dx = p.x[hi]! - p.x[lo]!;
+  const dy = p.y[hi]! - p.y[lo]!;
+  const dz = p.z[hi]! - p.z[lo]!;
+  return {
+    x: p.x[lo]! + dx * t,
+    y: p.y[lo]! + dy * t,
+    z: p.z[lo]! + dz * t,
+    tx: dx / seg,
+    ty: dy / seg,
+    tz: dz / seg,
+  };
+}
+
+/** A ball on a ramp: how far along, and how fast (negative = rolling back). */
+export interface OnRamp {
+  k: number;
+  s: number;
+  v: number;
+}
+
+/** Advances a ball along its ramp. 'end' = it made it to the exit, 'back' = it rolled back out. */
+export function stepRamp(r: OnRamp, p: RampPath, h: number): 'on' | 'end' | 'back' {
+  const a = rampAt(p, r.s);
+  const acc = GRAVITY * a.ty - RAMP.gUp * a.tz - RAMP.friction * Math.sign(r.v);
+  r.v += acc * h;
+  r.s += r.v * h;
+  if (r.s >= p.length) return 'end';
+  if (r.s <= 0) return 'back';
+  return 'on';
 }

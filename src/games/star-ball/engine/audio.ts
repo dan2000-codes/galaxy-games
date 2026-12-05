@@ -184,6 +184,25 @@ export class Sound {
   tick() {
     if (this.ok('tick', 0.03)) this.tone('square', 1800, 1800, 0.02, 0.04);
   }
+  rampIn() {
+    if (this.ok('rampIn', 0.2)) this.noise(0.5, 0.1, 600, 2500, 0, 'bandpass');
+  }
+  rampMade(k: number) {
+    this.arp(k ? [659, 880, 1319] : [587, 784, 1175], 0.06, 0.25, 0.09, 'square');
+    this.noise(0.4, 0.12, 5000, 800, 0, 'highpass');
+  }
+  lock() {
+    this.tone('sawtooth', 200, 60, 0.6, 0.12);
+    this.arp([392, 523, 784], 0.12, 0.3, 0.09, 'square', 0.2);
+  }
+  missionStart() {
+    this.arp([330, 440, 554, 659, 880], 0.09, 0.3, 0.08, 'triangle');
+    this.tone('sine', 80, 160, 0.8, 0.2);
+  }
+  kickback() {
+    this.noise(0.2, 0.3, 1500, 100);
+    this.tone('square', 120, 400, 0.15, 0.12);
+  }
   gameOver() {
     this.arp([523, 494, 440, 392, 349, 330], 0.2, 0.4, 0.08, 'triangle');
   }

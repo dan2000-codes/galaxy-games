@@ -6,7 +6,8 @@
  *
  * Opens each game straight from its link (#/play/<id>) in a headless Chrome or Edge, waits for its
  * start screen, then grabs a short burst of frames and encodes them as a looping GIF.
- * Set BROWSER=<path to chrome/edge> if it can't find one, and URL=... if the dev server isn't on :5173.
+ * Set BROWSER=<path to chrome/edge> if it can't find one, URL=... if the dev server isn't on :5173,
+ * and GPU=1 to render on the graphics card instead of in software (needed for smooth 3D).
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -80,7 +81,8 @@ if (process.argv.includes('--encode-only')) {
 const browser = await puppeteer.launch({
   executablePath: findBrowser(),
   headless: true,
-  args: ['--autoplay-policy=user-gesture-required', '--mute-audio', '--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
+  // GPU=1 renders on the graphics card (much faster for 3D games); otherwise software WebGL.
+  args: ['--autoplay-policy=user-gesture-required', '--mute-audio', ...(process.env.GPU ? ['--ignore-gpu-blocklist'] : ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'])],
   defaultViewport: VIEW,
   // Software WebGL (no GPU in headless) can take a while per frame.
   protocolTimeout: 300_000,

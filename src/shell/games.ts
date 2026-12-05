@@ -7,6 +7,7 @@
 import { lazy } from 'react';
 import type { GameEntry } from './types';
 import { meta as gemCascade } from '@/games/gem-cascade/meta';
+import { meta as moonRescue } from '@/games/moon-rescue/meta';
 import { meta as spaceRanger } from '@/games/space-ranger/meta';
 import { meta as spaceRobots } from '@/games/space-robots/meta';
 import { meta as spaceShooter } from '@/games/space-shooter/meta';
@@ -18,6 +19,7 @@ export const GAMES: GameEntry[] = [
   { ...spaceRobots, Component: lazy(() => import('@/games/space-robots')) },
   { ...spaceShooter, Component: lazy(() => import('@/games/space-shooter')) },
   { ...starBall, Component: lazy(() => import('@/games/star-ball')) },
+  { ...moonRescue, Component: lazy(() => import('@/games/moon-rescue')) },
 ];
 
 export const findGame = (id: string | null) => GAMES.find((g) => g.id === id) ?? null;

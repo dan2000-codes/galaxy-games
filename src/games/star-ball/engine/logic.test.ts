@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BALL_R, GRAVITY, STEP, SUBSTEPS } from './constants';
-import { collideFlipper, collideSeg, stepFlipper, type Ball, type Seg } from './physics';
-import { Rules } from './rules';
+import { collideFlipper, collideSeg, rampAt, stepFlipper, stepRamp, type Ball, type Seg } from './physics';
+import { MISSIONS, Rules } from './rules';
 import { buildTable } from './table';
 
 const ball = (x: number, y: number, vx = 0, vy = 0): Ball => ({ x, y, vx, vy, r: BALL_R });
@@ -70,6 +70,38 @@ describe('physics', () => {
     expect(cross - 6).toBeGreaterThan(BALL_R * 2 + 2);
   });
 
+  it('a strong shot makes the ramp; a weak one rolls back down', () => {
+    const t = buildTable();
+    for (const ramp of t.ramps) {
+      const run = (v: number) => {
+        const r = { k: 0, s: 0.1, v };
+        const h = STEP / SUBSTEPS;
+        for (let i = 0; i < 20_000; i++) {
+          const res = stepRamp(r, ramp.path, h);
+          if (res !== 'on') return { res, v: r.v };
+        }
+        return { res: 'on', v: r.v };
+      };
+      const made = run(1500);
+      expect(made.res).toBe('end');
+      expect(made.v).toBeGreaterThan(100); // it comes off the end still rolling
+      expect(run(600).res).toBe('back');
+    }
+  });
+
+  it('ramps start at their mouth on the table and end on an inlane', () => {
+    const t = buildTable();
+    for (const ramp of t.ramps) {
+      const a = rampAt(ramp.path, 0);
+      const b = rampAt(ramp.path, ramp.path.length);
+      expect(a.z).toBe(0);
+      expect(b.z).toBe(0);
+      expect(a.y).toBe(ramp.mouth.y);
+      expect(b.y).toBeGreaterThan(690); // down by the inlanes
+      expect(Math.max(...ramp.path.z)).toBeGreaterThan(50);
+    }
+  });
+
   it('the plunger gate lets a launched ball out', () => {
     const t = buildTable();
     const b = ball(463, 400, 0, -1500);
@@ -126,15 +158,73 @@ describe('rules', () => {
     expect(r.score - before).toBe(220);
   });
 
-  it('the third black hole starts multiball; then every black hole is a jackpot', () => {
+  it('ramps light the lock; two locks, then a third lit lock starts multiball with jackpots', () => {
     const r = new Rules();
     r.newGame();
+    r.missionReady = false;
+    const lockUp = () => {
+      r.hit('ramp', 0);
+      r.tick(5); // let the combo window close
+      return r.hit('ramp', 1).some((a) => a.event === 'lockLit');
+    };
+    expect(lockUp()).toBe(true);
+    expect(r.hit('hole').some((a) => a.event === 'lock')).toBe(true);
+    lockUp();
     r.hit('hole');
-    r.hit('hole');
+    expect(r.locks).toBe(2);
+    lockUp();
     expect(r.hit('hole').some((a) => a.event === 'multiball')).toBe(true);
     expect(r.multiball).toBe(true);
     const j = r.hit('hole').find((a) => a.event === 'jackpot');
     expect(j?.points).toBe(250_000);
+  });
+
+  it('the slingshots choose the mission; the black hole starts it; finishing it visits the planet', () => {
+    const r = new Rules();
+    r.newGame();
+    expect(r.missionReady).toBe(true);
+    r.hit('sling');
+    expect(r.missionSel).toBe(1); // JUPITER
+    expect(r.hit('hole').some((a) => a.event === 'missionStart')).toBe(true);
+    for (let i = 0; i < MISSIONS[1]!.target - 1; i++) r.hit('bumper');
+    expect(r.hit('bumper').some((a) => a.event === 'missionDone')).toBe(true);
+    expect(r.visited[1]).toBe(true);
+    expect(r.missionSel).not.toBe(1); // moves on to a planet not yet visited
+  });
+
+  it('a mission runs out of time', () => {
+    const r = new Rules();
+    r.newGame();
+    r.hit('hole');
+    expect(r.tick(31).some((a) => a.event === 'missionFail')).toBe(true);
+    expect(r.mission).toBeNull();
+    expect(r.missionReady).toBe(true);
+  });
+
+  it('visiting all four planets starts Galactic Core: every switch ×5', () => {
+    const r = new Rules();
+    r.newGame();
+    r.visited = [true, true, true, false];
+    r.missionSel = 3;
+    r.hit('hole');
+    let wizard = false;
+    for (let i = 0; i < 6; i++) wizard = r.hit('drop', i % 5).some((a) => a.event === 'wizard') || wizard;
+    expect(wizard).toBe(true);
+    const before = r.score;
+    r.hit('sling');
+    expect(r.score - before).toBe(550);
+    expect(r.tick(46).some((a) => a.event === 'wizardEnd')).toBe(true);
+    expect(r.visited.some(Boolean)).toBe(false);
+  });
+
+  it('the kickback saves a left-outlane ball once, and the inlanes relight it', () => {
+    const r = new Rules();
+    r.newGame();
+    expect(r.hit('outlane', 0).some((a) => a.event === 'kick')).toBe(true);
+    expect(r.hit('outlane', 0).some((a) => a.event === 'kick')).toBe(false);
+    r.hit('inlane', 0);
+    r.hit('inlane', 1);
+    expect(r.hit('inlane', 0).some((a) => a.event === 'kickbackLit')).toBe(true);
   });
 
   it('orbits back to back build a combo', () => {

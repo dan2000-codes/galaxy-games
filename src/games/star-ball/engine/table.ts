@@ -12,7 +12,7 @@
  *             ╲__flipper  flipper__╱   plunger lane ▮
  */
 import { BALL_R, FLIPPER } from './constants';
-import type { Flipper, Seg } from './physics';
+import { buildRampPath, type Flipper, type RampPath, type Seg } from './physics';
 
 export const CX = 233;
 const mirror = (x: number) => 2 * CX - x;
@@ -99,7 +99,61 @@ export interface Table {
   flippers: [Flipper, Flipper];
   /** Constellation art: one star per drop target, joined in this order. */
   constellation: [number, number][];
+  ramps: Ramp[];
+  /** Playfield lights, by id (see INSERTS). */
+  inserts: Insert[];
 }
+
+export interface Ramp {
+  name: string;
+  color: string;
+  /** The entrance: a ball crossing y between x0 and x1, heading up the table, goes up the ramp. */
+  mouth: { x0: number; x1: number; y: number };
+  path: RampPath;
+}
+
+export type InsertShape = 'circle' | 'arrow' | 'star';
+export interface Insert {
+  id: string;
+  x: number;
+  y: number;
+  r: number;
+  color: string;
+  shape: InsertShape;
+  /** Text printed on the insert (in the playfield art). */
+  label?: string;
+  /** Arrows: rotation (0 = pointing up the table). */
+  rot?: number;
+}
+
+/** Missions: planet colours (the mission inserts use these). */
+export const PLANET_COLORS = ['#ff6a3d', '#ff9a3d', '#ffdd33', '#4fb4ff'];
+
+const CONSTELLATION: [number, number][] = [
+  [122, 640],
+  [170, 662],
+  [222, 636],
+  [274, 662],
+  [326, 640],
+];
+
+const INSERTS: Insert[] = [
+  ...['S', 'T', 'A', 'R'].map((l, i): Insert => ({ id: `lane${i}`, x: [167, 211, 255, 299][i]!, y: 232, r: 11, color: '#ffdd33', shape: 'circle', label: l })),
+  ...[2, 3, 4, 5, 6].map((m, i): Insert => ({ id: `mult${m}`, x: 173 + i * 30, y: 702, r: 10, color: '#ff9a3d', shape: 'circle', label: `${m}X` })),
+  ...['M', 'J', 'S', 'N'].map((l, i): Insert => ({ id: `planet${i}`, x: 188 + i * 30, y: 745, r: 10, color: PLANET_COLORS[i]!, shape: 'circle', label: l })),
+  ...CONSTELLATION.map(([x, y], i): Insert => ({ id: `star${i}`, x, y, r: 9, color: '#ff4fd8', shape: 'star' })),
+  { id: 'jackpot', x: CX, y: 556, r: 14, color: '#ffdd33', shape: 'arrow' },
+  { id: 'eb', x: CX - 40, y: 560, r: 11, color: '#7cff6b', shape: 'circle', label: 'EB' },
+  { id: 'x2', x: CX + 40, y: 560, r: 12, color: '#5ff3f0', shape: 'circle', label: '2X' },
+  { id: 'lock', x: CX - 30, y: 598, r: 10, color: '#ff4fd8', shape: 'circle', label: 'L' },
+  { id: 'mission', x: CX + 30, y: 598, r: 10, color: '#7cff6b', shape: 'circle', label: 'M' },
+  { id: 'orbitL', x: 92, y: 560, r: 14, color: '#9d8cff', shape: 'arrow', rot: -0.6 },
+  { id: 'orbitR', x: mirror(92), y: 560, r: 14, color: '#9d8cff', shape: 'arrow', rot: 0.6 },
+  { id: 'rampL', x: 150, y: 470, r: 14, color: '#ff6a3d', shape: 'arrow' },
+  { id: 'rampR', x: mirror(150), y: 470, r: 14, color: '#5ff3f0', shape: 'arrow' },
+  { id: 'again', x: CX, y: 880, r: 12, color: '#5ff3f0', shape: 'circle' },
+  { id: 'kickback', x: 36, y: 792, r: 9, color: '#ff4f4f', shape: 'circle', label: 'KB' },
+];
 
 export function buildTable(): Table {
   const outer: [number, number][] = [[20, 970], [20, 340], ...arc(48).slice(1, -1), [480, 340], [480, 970]];
@@ -117,6 +171,9 @@ export function buildTable(): Table {
   const bend: [number, number] = [52, 770];
   const leftInlane: [number, number][] = [[52, 690], bend, tangentTo(bend, LEFT_PIVOT, FLIPPER.r1)];
   const rightInlane: [number, number][] = leftInlane.map(([x, y]) => [mirror(x), y]);
+  // Ramp entrances: a short box (the ramp's lip) with an open mouth facing the flippers.
+  const RAMP_Y = 430;
+  const mouthBox = (cx: number): [number, number][] => [[cx - 21, RAMP_Y], [cx - 21, RAMP_Y - 30], [cx + 21, RAMP_Y - 30], [cx + 21, RAMP_Y]];
   // top lane guides
   const laneGuides = [145, 189, 233, 277, 321].map((x) => [[x, 175], [x, 212]] as [number, number][]);
 
@@ -131,6 +188,35 @@ export function buildTable(): Table {
     { points: leftInlane, color: '#ff4fd8', segs: poly(leftInlane, 0.3) },
     { points: rightInlane, color: '#ff4fd8', segs: poly(rightInlane, 0.3) },
     ...laneGuides.map((p) => ({ points: p, color: '#ffdd33', segs: poly(p, 0.4) })),
+    { points: mouthBox(150), color: '#ff6a3d', segs: poly(mouthBox(150), 0.3) },
+    { points: mouthBox(mirror(150)), color: '#5ff3f0', segs: poly(mouthBox(mirror(150)), 0.3) },
+  ];
+
+  // The ramps climb from their mouths, arc over the top corners and the orbit lanes, and drop
+  // the ball onto the inlanes (x, y on the table, z = height).
+  const comet: [number, number, number][] = [
+    [150, RAMP_Y, 0],
+    [150, 392, 10],
+    [144, 335, 30],
+    [126, 272, 50],
+    [102, 230, 62],
+    [70, 224, 68],
+    [44, 258, 70],
+    [36, 330, 68],
+    [36, 430, 60],
+    [38, 530, 48],
+    [44, 610, 32],
+    [58, 668, 14],
+    [72, 704, 0],
+  ];
+  const ramps: Ramp[] = [
+    { name: 'COMET', color: '#ff6a3d', mouth: { x0: 131, x1: 169, y: RAMP_Y }, path: buildRampPath(comet) },
+    {
+      name: 'NOVA',
+      color: '#5ff3f0',
+      mouth: { x0: mirror(169), x1: mirror(131), y: RAMP_Y },
+      path: buildRampPath(comet.map(([x, y, z]) => [mirror(x), y, z])),
+    },
   ];
 
   // One-way gate at the top of the plunger lane: lets the launched ball out, never back in.
@@ -187,13 +273,9 @@ export function buildTable(): Table {
     spinner: { ax: 20 + BALL_R * 0.2, ay: 390, bx: 62, by: 390 },
     hole: { x: CX, y: 492, r: 14 },
     flippers: [makeFlipper(LEFT_PIVOT[0], -1), makeFlipper(mirror(LEFT_PIVOT[0]), 1)],
-    constellation: [
-      [128, 590],
-      [170, 622],
-      [214, 596],
-      [258, 632],
-      [306, 604],
-    ],
+    constellation: CONSTELLATION,
+    ramps,
+    inserts: INSERTS,
   };
 }
 

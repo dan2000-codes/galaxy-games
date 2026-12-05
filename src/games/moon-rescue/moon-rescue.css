@@ -1,0 +1,53 @@
+/* Moon Rescue. Everything is scoped under .moon-rescue so it can't affect the shell or other games. */
+.moon-rescue {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: #02030b;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.moon-rescue .mr-frame { position: relative; box-shadow: 0 0 60px rgba(159, 180, 255, 0.08); container-type: size; }
+.moon-rescue canvas { display: block; width: 100%; height: 100%; }
+
+.moon-rescue .mr-btn {
+  padding: 6px 11px;
+  border: 1px solid rgba(120, 160, 255, 0.35);
+  border-radius: 8px;
+  background: rgba(3, 4, 12, 0.6);
+  color: #c8d4ee;
+  font: 700 12px 'Orbitron', sans-serif;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.moon-rescue .mr-btn:hover,
+.moon-rescue .mr-btn:focus-visible { color: #5ff3f0; border-color: #5ff3f0; outline: none; }
+/* top left, inside the score bar (sized with the game, 1cqw = 4.8 game px, so it always fits there) */
+.moon-rescue .mr-exit {
+  position: absolute;
+  top: 1.2cqw;
+  left: 1.2cqw;
+  padding: 0.45em 0.75em;
+  font-size: 2.2cqw;
+  border-radius: 0.6em;
+}
+/* below the score bar, so they don't cover it */
+.moon-rescue .mr-corner { position: absolute; top: 6.5%; right: 10px; display: flex; gap: 6px; }
+
+/* Tablet controls: stick bottom left, fire bottom right (beside the playfield in landscape). */
+.moon-rescue .mr-stick { left: 22px; bottom: 26px; }
+.moon-rescue .mr-fire {
+  right: 22px;
+  bottom: 40px;
+  width: 92px;
+  height: 92px;
+  font-size: 15px;
+  --tc-color: 255, 79, 216;
+}

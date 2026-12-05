@@ -138,7 +138,7 @@ export class Dmd {
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(this.dotMask(w, h, rs), x, y, w, h);
     ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = 0.4;
+    ctx.globalAlpha = 0.22;
     ctx.drawImage(this.src, x - 3, y - 3, w + 6, h + 6);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';

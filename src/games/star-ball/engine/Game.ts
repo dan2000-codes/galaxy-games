@@ -9,19 +9,25 @@
  *                                                                      gameover ──▶ attract
  */
 import type { Sound } from './audio';
-import { BALL_R, BALL_SAVE, GRAVITY, H, MULTIBALL_SAVE, PLUNGER, STEP, SUBSTEPS } from './constants';
+import { BALL_R, BALL_SAVE, GRAVITY, H, MULTIBALL_SAVE, PLUNGER, RAMP, STEP, SUBSTEPS } from './constants';
 import { Dmd, type DmdMessage } from './dmd';
 import { Fx, PALETTE } from './fx';
 import type { Input } from './input';
-import { clampSpeed, collideBalls, collideCircle, collideFlipper, collideSeg, kick, stepFlipper, type Ball } from './physics';
-import { Renderer } from './render';
-import { Rules, type Award } from './rules';
-import { buildTable, type Sensor } from './table';
+import { Overlay } from './overlay';
+import { clampSpeed, collideBalls, collideCircle, collideFlipper, collideSeg, kick, rampAt, stepFlipper, stepRamp, type Ball, type OnRamp } from './physics';
+import { MISSIONS, Rules, type Award } from './rules';
+import type { Scene3D } from './scene3d';
+import { PLANET_COLORS, buildTable, type Sensor } from './table';
 
 export type State = 'attract' | 'play' | 'tally' | 'gameover';
 
 export interface BallState extends Ball {
-  trail: { x: number; y: number }[];
+  /** Height above the table (on a ramp). */
+  z: number;
+  ramp: OnRamp | null;
+  /** Can't enter a ramp again until this runs out (just rolled back out of one). */
+  noRamp: number;
+  trail: { x: number; y: number; z: number }[];
   /** Seconds left inside the black hole (0 = free). */
   captured: number;
   capAngle: number;
@@ -57,7 +63,9 @@ export class Game {
   readonly rules = new Rules();
   readonly fx = new Fx();
   readonly dmd = new Dmd();
-  private readonly renderer = new Renderer();
+  private readonly overlay = new Overlay();
+  /** The 3D view (set by start.ts once its canvas exists). */
+  scene: Scene3D | null = null;
   balls: BallState[] = [];
 
   plunger = 0;
@@ -131,7 +139,7 @@ export class Game {
   }
 
   private newBall(x: number, y: number): BallState {
-    return { x, y, vx: 0, vy: 0, r: BALL_R, trail: [], captured: 0, capAngle: 0, capR: 0, noCapture: 0, inside: new Set(), still: 0 };
+    return { x, y, z: 0, vx: 0, vy: 0, r: BALL_R, ramp: null, noRamp: 0, trail: [], captured: 0, capAngle: 0, capR: 0, noCapture: 0, inside: new Set(), still: 0 };
   }
 
   private say(m: DmdMessage) {
@@ -169,7 +177,7 @@ export class Game {
         if (i.consume('Enter', 'Space') || i.tapped) this.newGame();
         break;
       case 'play':
-        this.rules.tick(dt);
+        this.award(this.rules.tick(dt), 233, 480);
         if (i.consume('KeyP')) this.paused = true;
         this.controls(dt);
         this.physics();
@@ -237,7 +245,7 @@ export class Game {
 
   /** A ball sitting in the shooter lane, ready to launch. */
   private shooterBall() {
-    return this.balls.find((b) => !b.captured && b.x > 446 && b.y > PLUNGER.rest - 30 && Math.abs(b.vy) < 40);
+    return this.balls.find((b) => !b.captured && !b.ramp && b.x > 446 && b.y > PLUNGER.rest - 30 && Math.abs(b.vy) < 40);
   }
 
   private controls(dt: number) {
@@ -350,6 +358,10 @@ export class Game {
       for (const f of T.flippers) stepFlipper(f, h);
       for (const b of this.balls) {
         if (b.captured) continue;
+        if (b.ramp) {
+          this.rideRamp(b, h);
+          continue;
+        }
         const py = b.y;
         b.vy += GRAVITY * h;
         b.x += b.vx * h;
@@ -385,6 +397,17 @@ export class Game {
           if (c && c.vn < -60 && this.ready(`warp${k}`, 0.25)) this.onWarp(k);
         });
         for (const f of T.flippers) collideFlipper(b, f);
+        // ramp entrances: a ball crossing the mouth heading up the table goes up the ramp
+        b.noRamp -= h;
+        if (b.noRamp <= 0 && b.vy < -RAMP.minEntry)
+          T.ramps.forEach((rp, k) => {
+            const m = rp.mouth;
+            if (py >= m.y && b.y < m.y && b.x > m.x0 && b.x < m.x1 && !b.ramp) {
+              b.ramp = { k, s: 0.5, v: Math.hypot(b.vx, b.vy) * 0.92 };
+              this.sfx.rampIn();
+            }
+          });
+        if (b.ramp) continue;
         // spinner: a line across the left orbit lane
         const sp = T.spinner;
         if (b.x > sp.ax && b.x < sp.bx && (py - sp.ay) * (b.y - sp.ay) <= 0 && py !== b.y) {
@@ -417,8 +440,12 @@ export class Game {
       }
       const bs = this.balls;
       for (let a = 0; a < bs.length; a++)
-        for (let c = a + 1; c < bs.length; c++) if (!bs[a]!.captured && !bs[c]!.captured) collideBalls(bs[a]!, bs[c]!);
-      for (const b of bs) clampSpeed(b);
+        for (let c = a + 1; c < bs.length; c++) {
+          const A = bs[a]!;
+          const B = bs[c]!;
+          if (!A.captured && !B.captured && !A.ramp && !B.ramp) collideBalls(A, B);
+        }
+      for (const b of bs) if (!b.ramp) clampSpeed(b);
     }
 
     for (const b of this.balls) {
@@ -426,8 +453,12 @@ export class Game {
         this.updateCaptured(b);
         continue;
       }
-      b.trail.unshift({ x: b.x, y: b.y });
+      b.trail.unshift({ x: b.x, y: b.y, z: b.z });
       if (b.trail.length > 12) b.trail.pop();
+      if (b.ramp) {
+        b.still = 0;
+        continue;
+      }
       // Ball search: nudge a ball that's come to rest somewhere it shouldn't. (Not in the shooter
       // lane, and not on the flippers, where holding the ball is a legitimate move.)
       if (Math.hypot(b.vx, b.vy) < 8 && !(b.x > 446 && b.y > 880) && b.y < 780) {
@@ -439,6 +470,47 @@ export class Game {
       } else b.still = 0;
     }
     this.drain();
+  }
+
+  /** A ball on a ramp follows its track until it comes off the end or rolls back out. */
+  private rideRamp(b: BallState, h: number) {
+    const on = b.ramp!;
+    const rp = this.table.ramps[on.k]!;
+    const res = stepRamp(on, rp.path, h);
+    const a = rampAt(rp.path, on.s);
+    b.x = a.x;
+    b.y = a.y;
+    b.z = a.z;
+    // keep a planar velocity for the trail colour and anything reading it
+    const planar = Math.hypot(a.tx, a.ty) || 1;
+    b.vx = (a.tx / planar) * on.v;
+    b.vy = (a.ty / planar) * on.v;
+    if (res === 'on') return;
+    b.ramp = null;
+    b.z = 0;
+    if (res === 'end') {
+      // off the end of the return wire and onto the inlane, rolling gently down to the flipper
+      const v = Math.min(480, Math.max(250, on.v * 0.35));
+      b.vx = (a.tx / planar) * v;
+      b.vy = (a.ty / planar) * v;
+      this.onRamp(on.k, b);
+    } else {
+      // didn't make it: rolls back out of the mouth
+      b.x = a.x;
+      b.y = rp.mouth.y + 2;
+      b.vx = 0;
+      b.vy = Math.max(80, -on.v);
+      b.noRamp = 0.4;
+    }
+  }
+
+  private onRamp(k: number, b: BallState) {
+    const rp = this.table.ramps[k]!;
+    this.sfx.rampMade(k);
+    this.fx.burst(b.x, b.y, rp.color, 1.2);
+    const top = rampAt(rp.path, rp.path.length * 0.45);
+    this.fx.burst(top.x, top.y, rp.color, 1.4);
+    this.award(this.rules.hit('ramp', k), b.x + (k ? -40 : 40), b.y - 30);
   }
 
   private drain() {
@@ -463,9 +535,12 @@ export class Game {
       }
     }
     const remaining = this.balls.length + this.autoLaunch;
-    if (this.rules.multiball && remaining <= 1 && before > 1) {
-      this.rules.endMultiball();
-      this.say({ title: 'MULTIBALL', sub: 'COMPLETE', color: '#9d8cff', dur: 1.8 });
+    if (remaining <= 1 && before > 1) {
+      if (this.rules.wizard > 0) this.award(this.rules.wizardOver(), 233, 480);
+      else if (this.rules.multiball) {
+        this.rules.endMultiball();
+        this.say({ title: 'MULTIBALL', sub: 'COMPLETE', color: '#9d8cff', dur: 1.8 });
+      }
     }
     if (remaining === 0) this.endOfBall();
   }
@@ -559,11 +634,21 @@ export class Game {
         this.sfx.rollover(1);
         this.award(this.rules.hit('inlane', s.index), s.x, s.y);
         break;
-      case 'outlane':
+      case 'outlane': {
         this.sfx.rollover(0);
         this.fx.glow(s.x, s.y, '#ff4f4f', 30, 0.5);
-        this.award(this.rules.hit('outlane', s.index), s.x, s.y);
+        const awards = this.rules.hit('outlane', s.index);
+        if (awards.some((a) => a.event === 'kick')) {
+          // the kickback fires the ball back up the left side
+          b.vx = 40;
+          b.vy = -1450;
+          this.sfx.kickback();
+          this.fx.burst(s.x, s.y + 10, '#ff4f4f', 1.4);
+          this.fx.shake(0.25);
+        }
+        this.award(awards, s.x + 30, s.y);
         break;
+      }
       case 'orbit':
         if (b.vy >= 0) return; // only shots going up the lane count
         this.sfx.rollover(3);
@@ -585,7 +670,9 @@ export class Game {
     this.fx.ring(hole.x, hole.y, 70, '#9d8cff', 0.5, 3);
     const awards = this.rules.hit('hole');
     const multi = awards.some((a) => a.event === 'multiball');
-    b.captured = multi ? 3 : this.rules.multiball ? 1.1 : 1.6;
+    const lock = awards.some((a) => a.event === 'lock');
+    const start = awards.some((a) => a.event === 'missionStart');
+    b.captured = multi ? 3 : lock || start ? 2 : this.rules.multiball || this.rules.wizard > 0 ? 1.1 : 1.4;
     this.holdMultiball = this.holdMultiball || multi;
     this.award(awards, hole.x, hole.y - 30);
   }
@@ -683,6 +770,67 @@ export class Game {
           for (let k = 0; k < 10; k++) this.fx.firework(rand(60, 410), rand(140, 700), 0.2 + k * 0.2);
           this.say({ title: a.title!, sub: a.sub, color: '#ff4fd8', style: 'zoom', sparkle: true, dur: 3.2, urgent: true });
           break;
+        case 'ramp':
+          break;
+        case 'lockLit':
+          this.sfx.bigEvent();
+          this.lightShow = 1;
+          this.say({ title: a.title!, sub: a.sub, color: '#ff4fd8', style: 'flash', dur: 2 });
+          break;
+        case 'lock':
+          this.sfx.lock();
+          this.lightShow = 1.5;
+          this.fx.ring(T.hole.x, T.hole.y, 140, '#ff4fd8', 0.8, 5);
+          this.fx.flashScreen(0.3, '#ff4fd8');
+          this.say({ title: a.title!, sub: a.sub, color: '#ff4fd8', style: 'zoom', dur: 2.4, urgent: true });
+          break;
+        case 'missionLit':
+          this.sfx.bigEvent();
+          this.say({ title: a.title!, sub: a.sub, color: '#7cff6b', style: 'flash', dur: 2.2 });
+          break;
+        case 'missionStart': {
+          const c = PLANET_COLORS[this.rules.mission?.index ?? 0]!;
+          this.sfx.missionStart();
+          this.lightShow = 1.5;
+          this.fx.ring(T.hole.x, T.hole.y, 300, c, 1, 6);
+          this.say({ title: a.title!, sub: a.sub, color: c, style: 'scroll', dur: 3, urgent: true });
+          break;
+        }
+        case 'missionProgress':
+          this.sfx.combo(1);
+          this.say({ title: a.title!, sub: a.sub, color: '#7cff6b', style: 'zoom', dur: 1.2, urgent: true });
+          break;
+        case 'missionDone':
+          this.sfx.jackpot();
+          this.lightShow = 2.5;
+          this.fx.flashScreen(0.45, '#7cff6b');
+          for (let k = 0; k < 5; k++) this.fx.firework(rand(80, 390), rand(180, 620), k * 0.2);
+          this.say({ title: a.title!, sub: a.sub, color: '#7cff6b', style: 'flash', sparkle: true, dur: 3, urgent: true });
+          break;
+        case 'missionFail':
+          this.sfx.drain();
+          this.say({ title: a.title!, sub: a.sub, color: '#ff4f4f', style: 'flash', dur: 2.4, urgent: true });
+          break;
+        case 'wizard':
+          this.sfx.multiball();
+          this.lightShow = 5;
+          this.fx.flashScreen(1, '#ffffff');
+          this.fx.shake(1);
+          for (let k = 0; k < 16; k++) this.fx.firework(rand(60, 410), rand(140, 720), k * 0.15);
+          this.say({ title: a.title!, sub: a.sub, color: '#ffffff', style: 'zoom', sparkle: true, dur: 3.5, urgent: true });
+          this.autoLaunch += Math.max(0, 4 - this.balls.length - this.autoLaunch);
+          this.ballSave = 20;
+          break;
+        case 'wizardEnd':
+          this.sfx.bigEvent();
+          this.say({ title: a.title!, sub: a.sub, color: '#ffffff', style: 'flash', dur: 2.4 });
+          break;
+        case 'kickbackLit':
+          if (a.title) this.say({ title: a.title, sub: a.sub, color: '#ff4f4f', dur: 1.6 });
+          break;
+        case 'kick':
+          this.say({ title: 'KICKBACK', color: '#ff4f4f', style: 'flash', dur: 1.2, urgent: true });
+          break;
         case 'extraBall':
         case 'extraBallLit':
           this.sfx.extraBall();
@@ -714,6 +862,10 @@ export class Game {
     }
     if (this.state === 'gameover') return { big: fmt(r.score), small: this.overT > 2.5 ? (this.touch ? 'GAME OVER · TAP TO PLAY' : 'GAME OVER · PRESS ENTER') : 'GAME OVER' };
     const bits = [`BALL ${r.ball}`];
+    if (r.wizard > 0) bits.push(`CORE ${Math.ceil(r.wizard)}s`);
+    else if (r.mission) bits.push(`${MISSIONS[r.mission.index]!.name} ${Math.ceil(r.mission.time)}s`);
+    else if (r.lockLit) bits.push('LOCK LIT');
+    else if (r.missionReady) bits.push(`${MISSIONS[r.missionSel]!.name} READY`);
     if (r.mult > 1) bits.push(`${r.mult}X BONUS`);
     if (r.x2 > 0) bits.push(`2X ${Math.ceil(r.x2)}s`);
     if (r.multiball) bits.push('MULTIBALL');
@@ -721,7 +873,9 @@ export class Game {
     return { big: fmt(r.score), small: bits.join('  ·  ') };
   }
 
+  /** Draws the 2D layer (the 3D scene renders itself in start.ts). */
   draw(ctx: CanvasRenderingContext2D, rs: number) {
-    this.renderer.draw(ctx, this, rs);
+    const sc = this.scene;
+    this.overlay.draw(ctx, this, rs, sc ? (x, y, h) => sc.project(x, y, h) : (x, y) => [x, y, 1]);
   }
 }

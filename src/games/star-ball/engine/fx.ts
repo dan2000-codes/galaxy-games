@@ -66,6 +66,12 @@ export function drawGlow(ctx: CanvasRenderingContext2D, color: string, x: number
 
 export const PALETTE = ['#5ff3f0', '#ff4fd8', '#ffdd33', '#9d8cff', '#7cff6b', '#ff9a3d'];
 
+/** Table point (x, y, height) → screen point and scale. Effects live on the table, drawn through the camera. */
+export type Project = (x: number, y: number, h: number) => [number, number, number];
+const flat: Project = (x, y) => [x, y, 1];
+/** Height above the table that effects float at. */
+const FX_H = 16;
+
 export class Fx {
   private parts: Part[] = [];
   private rings: Ring[] = [];
@@ -176,28 +182,33 @@ export class Fx {
     return { x: rand(-a, a), y: rand(-a, a) };
   }
 
-  draw(ctx: CanvasRenderingContext2D) {
+  draw(ctx: CanvasRenderingContext2D, proj: Project = flat) {
     ctx.globalCompositeOperation = 'lighter';
     for (const p of this.parts) {
       const f = p.life / p.max;
-      if (!p.spark) drawGlow(ctx, p.color, p.x, p.y, p.size, f);
+      const [sx, sy, k] = proj(p.x, p.y, FX_H);
+      if (!p.spark) drawGlow(ctx, p.color, sx, sy, p.size * k, f * 0.6);
       else {
+        const [ex, ey] = proj(p.x - p.vx * 0.03, p.y - p.vy * 0.03, FX_H);
         ctx.globalAlpha = Math.min(1, f * 1.5);
         ctx.strokeStyle = p.color;
-        ctx.lineWidth = p.size;
+        ctx.lineWidth = Math.max(0.6, p.size * k);
         ctx.beginPath();
-        ctx.moveTo(p.x, p.y);
-        ctx.lineTo(p.x - p.vx * 0.03, p.y - p.vy * 0.03);
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(ex, ey);
         ctx.stroke();
       }
     }
     for (const r of this.rings) {
       const f = r.life / r.total;
+      const [sx, sy, k] = proj(r.x, r.y, 4);
+      const rad = r.max * (1 - f * f) * k;
       ctx.globalAlpha = f;
       ctx.strokeStyle = r.color;
       ctx.lineWidth = r.width * f + 0.5;
       ctx.beginPath();
-      ctx.arc(r.x, r.y, r.max * (1 - f * f), 0, Math.PI * 2);
+      // rings lie on the table, so the camera's tilt squashes them
+      ctx.ellipse(sx, sy, rad, rad * (proj === flat ? 1 : 0.62), 0, 0, Math.PI * 2);
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
@@ -206,19 +217,21 @@ export class Fx {
     ctx.textBaseline = 'middle';
     ctx.font = "800 12px 'Orbitron', sans-serif";
     for (const p of this.popups) {
+      const [sx, sy] = proj(p.x, p.y, 40);
       ctx.globalAlpha = Math.min(1, p.life * 2.5);
       ctx.lineWidth = 3;
       ctx.strokeStyle = 'rgba(0,0,0,0.75)';
-      ctx.strokeText(p.text, p.x, p.y);
+      ctx.strokeText(p.text, sx, sy);
       ctx.fillStyle = p.color;
-      ctx.fillText(p.text, p.x, p.y);
+      ctx.fillText(p.text, sx, sy);
     }
     ctx.globalAlpha = 1;
   }
 
   drawFlash(ctx: CanvasRenderingContext2D, w: number, h: number) {
     if (this.flash <= 0) return;
-    ctx.globalAlpha = Math.min(0.8, this.flash);
+    // full-screen flashes stay gentle: a tint, never a white-out
+    ctx.globalAlpha = Math.min(0.25, this.flash * 0.4);
     ctx.fillStyle = this.flashColor;
     ctx.fillRect(-20, -20, w + 40, h + 40);
     ctx.globalAlpha = 1;

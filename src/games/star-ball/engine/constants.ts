@@ -39,3 +39,18 @@ export const PLUNGER = {
 export const BALL_SAVE = 10;
 export const MULTIBALL_SAVE = 15;
 export const BALLS_PER_GAME = 3;
+
+/**
+ * Ramps: the ball follows the ramp's track. Climbing it costs speed (the ramp's steepness, plus
+ * the table's own slope), so a weak shot runs out partway up and rolls back down.
+ */
+export const RAMP = {
+  /** Gravity along a ramp's climb (px/s² per unit of height gained per unit travelled). */
+  gUp: 2400,
+  /** Rolling friction on the ramp, px/s². */
+  friction: 160,
+  /** Track half-width, for drawing. */
+  halfWidth: 15,
+  /** Slowest shot that gets onto a ramp at all (slower ones bounce off its lip). */
+  minEntry: 150,
+};

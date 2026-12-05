@@ -16,6 +16,7 @@
 }
 .star-ball .sb-frame { position: relative; box-shadow: 0 0 80px rgba(255, 79, 216, 0.12), 0 0 0 1px rgba(157, 140, 255, 0.25); }
 .star-ball canvas { display: block; width: 100%; height: 100%; }
+.star-ball .sb-2d { position: absolute; inset: 0; pointer-events: none; }
 
 /* Buttons sit in the backbox, either side of the display. */
 .star-ball .sb-btn {

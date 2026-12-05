@@ -1,8 +1,12 @@
-/** Sets up the canvas, sizes it to the window, and runs the game on a fixed-timestep loop. */
+/**
+ * Sets up the two canvases (3D machine underneath, 2D display and effects on top), sizes them to
+ * the window, and runs the game on a fixed-timestep loop.
+ */
 import { Sound } from './audio';
 import { H, STEP, W } from './constants';
 import { Game } from './Game';
 import { Input } from './input';
+import { Scene3D } from './scene3d';
 
 export interface GameHandle {
   /** The game fills the screen (input and sound on) or is closed (frozen). */
@@ -17,15 +21,18 @@ export interface GameHandle {
 }
 
 /**
- * @param canvas the game canvas
- * @param frame its wrapper, sized here to the largest box of the machine's shape that fits the window
+ * @param gl the WebGL canvas (the 3D machine)
+ * @param canvas the 2D canvas laid over it (display, effects, messages)
+ * @param frame their wrapper, sized here to the largest box of the machine's shape that fits the window
  * @param surface the element that takes touch / click input (the whole game area: left / right half)
  */
-export function startGame(canvas: HTMLCanvasElement, frame: HTMLElement, surface: HTMLElement): GameHandle {
-  const ctx = canvas.getContext('2d', { alpha: false })!;
+export function startGame(gl: HTMLCanvasElement, canvas: HTMLCanvasElement, frame: HTMLElement, surface: HTMLElement): GameHandle {
+  const ctx = canvas.getContext('2d')!;
   const input = new Input(surface);
   const sound = new Sound();
   const game = new Game(input, sound);
+  const scene = new Scene3D(gl, game.table);
+  game.scene = scene;
   let renderScale = 1;
   // ?debug exposes the game for testing in the console (e.g. starBall.rules.holeCount = 2).
   if (new URLSearchParams(location.search).has('debug')) Object.assign(window, { starBall: game });
@@ -44,6 +51,7 @@ export function startGame(canvas: HTMLCanvasElement, frame: HTMLElement, surface
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
     renderScale = canvas.width / W;
+    scene.resize(w, h, dpr);
   }
   window.addEventListener('resize', resize);
   resize();
@@ -67,6 +75,7 @@ export function startGame(canvas: HTMLCanvasElement, frame: HTMLElement, surface
         if (running) game.update(STEP);
         acc -= STEP;
       }
+      scene.render(game);
       game.draw(ctx, renderScale);
     } else acc = 0;
     frameId = requestAnimationFrame(loop);
@@ -98,6 +107,7 @@ export function startGame(canvas: HTMLCanvasElement, frame: HTMLElement, surface
     stop() {
       setActive(false);
       cancelAnimationFrame(frameId);
+      scene.dispose();
       window.removeEventListener('resize', resize);
       document.removeEventListener('visibilitychange', onHidden);
     },

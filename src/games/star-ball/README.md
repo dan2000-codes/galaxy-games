@@ -1,6 +1,6 @@
 # Star Ball
 
-A neon, space-themed pinball machine. Three balls per game; when nobody's playing, it plays itself (attract mode).
+A neon, space-themed pinball machine in 3D: raised walls, planet bumpers, two ramps that arc over the table, a black-hole vortex and a chrome ball, all with bloom lighting. Three balls per game; when nobody's playing, it plays itself (attract mode).
 
 ## Controls
 
@@ -15,36 +15,47 @@ A neon, space-themed pinball machine. Three balls per game; when nobody's playin
 
 ## Rules and bonuses
 
+Several goals run side by side, so there's always a choice of what to shoot for.
+
 | Feature | How | Reward |
 | --- | --- | --- |
+| **Ramps** (COMET left, NOVA right) | Hit the ramp entrance hard enough to climb it; a weak shot rolls back down | 25,000 (combos with orbits); every two ramps light the **lock** |
+| **Ball lock → Supernova multiball** | Shoot the black hole while LOCK is lit, twice; the third lit lock starts multiball | 3 balls; every black hole is a **jackpot** (250,000, then 50,000 more each); ramps 75,000, orbits 50,000 |
+| **Missions** | The slingshots change which planet is offered (blinking light); the black hole starts it | 30 seconds to visit it: **Mars** 3 ramps, **Jupiter** 20 bumpers, **Saturn** 3 orbits, **Neptune** 6 targets. 150,000 × planets visited |
+| **Galactic Core** (wizard mode) | Visit all four planets | 4-ball multiball for 45 seconds, **every switch ×5**, ramps and black hole 500,000 |
+| **S·T·A·R lanes** | Light all four top lanes (the flippers shift the lit lanes) | Bonus multiplier +1 (up to 6×), 25,000, and lights the next **mission** |
 | **Skill shot** | Plunge into the blinking top lane | 50,000 |
-| **S·T·A·R lanes** | Light all four top lanes (the flippers shift the lit lanes) | Bonus multiplier +1 (up to 6×) and 25,000 |
-| **Constellation** | Drop all five pink targets | 25,000 × constellations, and lights the **jackpot** at the black hole. Every second one lights **extra ball** |
-| **Warp drive** | Hit all three cyan WARP targets | **2× scoring** for 30 seconds |
+| **Constellation** | Drop all five pink targets | Lights the black-hole **jackpot**; every second one lights **extra ball** |
+| **Warp drive** | Hit all three cyan WARP targets | **2× scoring** for 30 seconds (and relights the kickback) |
 | **Planet storm** | Every 30th bumper hit | Bumpers worth 5,000 for 20 seconds |
-| **Orbit combos** | Shoot the left / right orbit loops back to back | 5,000 × combo |
-| **Black hole** | Shoot the ball into it | 10,000; collects a lit jackpot (100,000 × constellations) or extra ball |
-| **Supernova multiball** | The third black hole | 3 balls (with a ball save). Every black hole is a **jackpot**: 250,000, then 50,000 more each time; orbits are worth 50,000 |
+| **Combos** | Ramps and orbits back to back (within 4 seconds) | Each shot worth more: ×2, ×3… |
+| **Kickback** | Left outlane, while lit (it starts lit; three inlane passes relight it) | Fires the ball back into play |
 | **End-of-ball bonus** | Collected from every switch | × the bonus multiplier |
-| **Ball save** | The first 10 seconds of each ball (15 s at multiball start) | A drained ball comes straight back |
+| **Ball save** | The first 10 seconds of each ball (longer at multiball and Galactic Core) | A drained ball comes straight back |
+
+The black hole gives one award per shot, in this order: lit lock, lit jackpot, then a waiting mission.
 
 High score is saved in the browser.
 
 ## Code
 
 ```
-StarBallGame.tsx    React wrapper: canvas and buttons
+StarBallGame.tsx    React wrapper: the 3D canvas, the 2D canvas over it, and buttons
 engine/
   start.ts          canvas sizing (the machine's shape, letterboxed), fixed-step loop, handle for React
-  Game.ts           the machine: physics loop, switches → rules, awards → light shows, sounds, display
-  physics.ts        ball vs walls, posts, bumpers, flippers (tapered capsules), other balls (pure, tested)
-  table.ts          the table layout: walls, bumpers, slings, targets, sensors, flippers (pure, tested)
-  rules.ts          scoring and modes (pure, tested)
-  render.ts         drawing: cached static table art + live lights, black hole, bumpers, balls, flippers
+  Game.ts           the machine: physics loop, ramps, switches → rules, awards → light shows, sounds, display
+  physics.ts        ball vs walls, posts, bumpers, flippers, other balls; ramp tracks (pure, tested)
+  table.ts          the table layout: walls, bumpers, slings, targets, sensors, ramps, lights (pure, tested)
+  rules.ts          scoring, missions, locks, multiball, wizard mode (pure, tested)
+  scene3d.ts        the 3D machine (three.js): geometry, lights, bloom, per-frame animation, light states
+  art.ts            the painted playfield (a texture on the 3D table) and the backbox
+  overlay.ts        the 2D layer: dot-matrix display, effects drawn through the 3D camera, mode timers
   dmd.ts            the dot-matrix display
   fx.ts             particles, shockwaves, fireworks, popups, table shake
   audio.ts          synthesised sounds (Web Audio)
   input.ts          keyboard + left/right-half touch input
 ```
 
-Physics runs at 120 steps a second with 6 sub-steps each, so even a ball at full speed moves less than half its width per sub-step and can't pass through a wall. Add `?debug` to the URL to get the machine as `window.starBall` (for example `starBall.rules.holeCount = 2`, then sink the black hole for multiball).
+The physics is 2D (the table's surface) at 120 steps a second with 6 sub-steps each, so a ball at full speed can't pass through a wall. Ramps are tracks: a ball that crosses a ramp's mouth heading up the table follows the track in 3D, slowed by the climb, until it drops off the end onto an inlane or rolls back out. The 3D scene only draws what the physics decides.
+
+Add `?debug` to the URL to get the machine as `window.starBall` (for example `starBall.rules.lockLit = true`, then sink the black hole). Record the card preview with `GPU=1 npm run previews -- star-ball` (3D needs the graphics card).

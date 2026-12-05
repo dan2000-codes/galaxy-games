@@ -1,6 +1,6 @@
 /**
- * Star Ball inside Galaxy Games: the canvas and a few buttons. All the gameplay lives in ./engine
- * (plain Canvas 2D + TypeScript, no framework).
+ * Star Ball inside Galaxy Games: the 3D machine (WebGL), the display and effects layered over it
+ * (2D canvas), and a few buttons. All the gameplay lives in ./engine.
  */
 import { useEffect, useRef, useState } from 'react';
 import { useTouchMode } from '@/shell/touch';
@@ -12,13 +12,14 @@ import './star-ball.css';
 export function StarBallGame({ active, visible, onExit }: GameProps) {
   const root = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLDivElement>(null);
+  const gl = useRef<HTMLCanvasElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const handle = useRef<GameHandle | null>(null);
   const [muted, setMuted] = useState(loadMuted);
   const touch = useTouchMode() && active;
 
   useEffect(() => {
-    handle.current = startGame(canvas.current!, frame.current!, root.current!);
+    handle.current = startGame(gl.current!, canvas.current!, frame.current!, root.current!);
     return () => {
       handle.current?.stop();
       handle.current = null;
@@ -37,7 +38,8 @@ export function StarBallGame({ active, visible, onExit }: GameProps) {
   return (
     <div ref={root} className="star-ball">
       <div ref={frame} className="sb-frame">
-        <canvas ref={canvas} />
+        <canvas ref={gl} className="sb-gl" />
+        <canvas ref={canvas} className="sb-2d" />
         <div className="sb-left">
           <button className="sb-btn" onClick={onExit} aria-label="Back to the game library" title="Game library (Esc)">
             ‹
